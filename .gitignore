@@ -1,0 +1,14 @@
+# MCUXpresso build output (rebuilt from source)
+/Debug/
+/Release/
+
+# Debug launch configs: hold each person's probe serial number; MCUXpresso recreates them
+*.launch
+
+# Host-side test builds
+/host_tests/build/
+*.o
+*.su
+
+# macOS
+.DS_Store
