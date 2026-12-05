@@ -425,13 +425,23 @@
             <p>Our rover-side firmware runs on an NXP FRDM-KL46Z board. We use its status LEDs, millisecond counter, and serial console to check the board during bring-up.</p>
             <p>[Summarize what the final rover demonstrated and one specific lesson from integrating or testing it.]</p>
             <p class="byline">Donglin Liu and Siai Li</p>
-             <figure>
-                <img src="front.jpg">
-              </figure>
-            <figure>
-                <img src="side.jpg">
-                <figcaption>RoverLink.</figcaption>
-              </figure>
+            <div class="photo-row">
+                <img src="front.jpg" alt="front photo">
+                <img src="side.jpg" alt="side photo">
+            </div>
+            <style>
+                .photo-row {
+                display: flex;
+                gap: 16px;          /* 两张图之间的间距 */
+                align-items: flex-start; /* 顶部对齐；想居中可改 center */
+                }
+
+                .photo-row img {
+                width: 50%;         /* 各占一半宽度；也可以改成固定高度如 height: 360px; width: auto; */
+                height: auto;       /* 保持竖图原始比例不变形 */
+                object-fit: cover;
+                }
+            </style>
           </div>
         </section>
         <section id="system-overview">
