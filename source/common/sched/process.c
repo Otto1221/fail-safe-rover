@@ -1,4 +1,4 @@
-/*
+/* Based on the supplied process_ref.c by Nils Napp, Cornell University.
  * Lab 4 change: save blocked processes without adding them to the ready queue.
  */
 
