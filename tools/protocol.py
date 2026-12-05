@@ -25,6 +25,7 @@ ID_INJ_HANG = 0x700
 ID_SET_NEUTRAL = 0x701
 ID_CMD_ECHO = 0x7F0  # debug: the CMD as the rover decoded it
 ID_SERVO_ECHO = 0x7F1  # debug: pulse L, pulse R, neutral L, neutral R (us)
+ID_ULTRA_ECHO = 0x7F2  # debug: last echo us, pings, echoes, timeouts
 
 FLAG_ARM = 0x01
 FLAG_ESTOP = 0x02
@@ -153,6 +154,11 @@ def decode_servo_echo(data: bytes) -> dict:
 
 def set_neutral_payload(side: int, pulse_us: int) -> bytes:
     return struct.pack(">BH", side, pulse_us)
+
+
+def decode_ultra_echo(data: bytes) -> dict:
+    echo_us, pings, echoes, timeouts = struct.unpack(">HHHH", data[:8])
+    return {"last_echo_us": echo_us, "pings": pings, "echoes": echoes, "timeouts": timeouts}
 
 
 def decode_latency(data: bytes) -> dict:

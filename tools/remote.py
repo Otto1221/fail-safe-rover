@@ -36,7 +36,7 @@ LEVELS = [20, 30, 40, 60, 80, 100]   # drive speed, % of full
 DEFAULT_LEVEL = 1                     # 30 %
 CLEAR_PULSE_S = 0.3                   # CLEAR_FAULT flag is sent for this long
 UI_TIMEOUT_S = 0.25                   # window frozen this long -> stop the heartbeat
-W, H = 640, 470
+W, H = 660, 500
 
 WHITE, BLACK, GREY = (255, 255, 255), (20, 20, 20), (110, 110, 110)
 GREEN, ORANGE, RED, BLUE = (0, 140, 60), (220, 120, 0), (200, 0, 0), (30, 80, 200)
@@ -117,11 +117,17 @@ class Remote:
     def follow_rover(self) -> None:
         st = self.link.status
         state = st["state_name"] if st else None
-        # The rover dropped out of DRIVING (safe stop, e-stop, fault): show ARM
-        # off here too, so one press of A re-arms (the rover requires ARM off -> on).
-        if self.last_state == "DRIVING" and state != "DRIVING" and self.arm:
+        # The rover stopped being armed (safe stop, e-stop, fault): show ARM off
+        # here too, so one press of A re-arms (the rover requires ARM off -> on).
+        # OBSTACLE_HOLD is still armed: reverse works there.
+        armed = ("DRIVING", "OBSTACLE_HOLD")
+        if self.last_state in armed and state not in armed and self.arm:
             self.arm = False
-            self.message = "Rover left DRIVING (%s). Press A to re-arm." % (st["fault_name"] if st else "?")
+            self.message = "Rover stopped (%s). Press A to re-arm." % (st["fault_name"] if st else "?")
+        if state == "OBSTACLE_HOLD" and self.last_state != "OBSTACLE_HOLD":
+            self.message = "OBSTACLE: forward blocked until > 30 cm. Reverse (down arrow) works."
+        elif state == "DRIVING" and self.last_state == "OBSTACLE_HOLD":
+            self.message = "Path clear: forward allowed again."
         if self.arm and state == "DISARMED" and time.monotonic() - self.arm_pressed_at > 0.4:
             self.message = "Rover won't arm while moving is commanded: release the arrows."
         self.last_state = state
@@ -157,6 +163,10 @@ class Remote:
                  % (lat["stop_latency_ms"], lat["since_cmd_ms"], len(self.link.latencies)))
         else:
             line("last stop: -")
+        u = self.link.ultra
+        if u:
+            line("ultrasonic: last echo %d us   pings %d   echoes %d   timeouts %d"
+                 % (u["last_echo_us"], u["pings"], u["echoes"], u["timeouts"]), GREY)
         s = self.link.servo
         if s:
             line("wheel pulses: L %d us   R %d us   (stop L %d, R %d)"

@@ -19,7 +19,7 @@ $(BUILD)/test_ring_buffer: test_ring_buffer.c $(COMMON)/ring_buffer.c $(COMMON)/
 	$(CC) $(CFLAGS) -o $@ test_ring_buffer.c $(COMMON)/ring_buffer.c
 
 # safety.c runs against fake link/servo/uart functions defined in test_safety.c.
-$(BUILD)/test_safety: test_safety.c $(ROVER)/safety.c $(ROVER)/safety.h $(ROVER)/link.h $(ROVER)/servo.h $(COMMON)/fault.c $(COMMON)/fault.h $(COMMON)/config.h $(COMMON)/protocol.h | $(BUILD)
+$(BUILD)/test_safety: test_safety.c $(ROVER)/safety.c $(ROVER)/safety.h $(ROVER)/link.h $(ROVER)/servo.h $(ROVER)/ultrasonic.h $(COMMON)/fault.c $(COMMON)/fault.h $(COMMON)/config.h $(COMMON)/protocol.h | $(BUILD)
 	$(CC) $(CFLAGS) -o $@ test_safety.c $(ROVER)/safety.c $(COMMON)/fault.c
 
 $(BUILD):

@@ -46,6 +46,7 @@ class RoverLink:
         self.status = None
         self.status_time = 0.0
         self.servo = None
+        self.ultra = None          # ultrasonic debug counters
         self.latency = None        # last LATENCY frame, decoded
         self.latencies = []        # every LATENCY frame since start: (laptop time, decoded)
         self.faults = None         # last FAULT_RESP: fault codes, newest first
@@ -118,6 +119,8 @@ class RoverLink:
                     self.n_status += 1
                 elif f.id == P.ID_SERVO_ECHO:
                     self.servo = P.decode_servo_echo(f.data)
+                elif f.id == P.ID_ULTRA_ECHO:
+                    self.ultra = P.decode_ultra_echo(f.data)
                 elif f.id == P.ID_LATENCY:
                     self.latency = P.decode_latency(f.data)
                     self.latencies.append((time.monotonic(), self.latency))

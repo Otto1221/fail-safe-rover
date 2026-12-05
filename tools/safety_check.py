@@ -1,6 +1,7 @@
 """Step 3 check: the rover's safety state machine, over the real serial link.
 
-Only "dead-band" commands are used (speed 1 = 3 us from the stop pulse), so the
+Only "dead-band" commands are used (speed -1 = 3 us from the stop pulse; reverse,
+so an object in front of the ultrasonic sensor can't change the result), so the
 wheels shouldn't visibly turn even with the servo pack on. Keep the robot on a
 box anyway.
 
@@ -99,12 +100,12 @@ def main() -> int:
         # Arm properly and drive inside the dead band.
         link.set_cmd(0, 0, ARM)
         report(wait_state(link, "DRIVING", 0.3), "ARM with speed 0: DRIVING")
-        link.set_cmd(1, 0, ARM)
+        link.set_cmd(-1, 0, ARM)
         time.sleep(0.3)
         s = link.servo
         dl, dr = s["pulse_l"] - s["neutral_l"], s["pulse_r"] - s["neutral_r"]
-        report(abs(dl) == 3 and abs(dr) == 3, "DRIVING speed 1 -> pulses move 3 us (L %+d, R %+d)" % (dl, dr))
-        link.set_cmd(1, 0, 0)
+        report(abs(dl) == 3 and abs(dr) == 3, "DRIVING speed -1 -> pulses move 3 us (L %+d, R %+d)" % (dl, dr))
+        link.set_cmd(-1, 0, 0)
         ok = wait_state(link, "DISARMED", 0.3)
         time.sleep(0.15)
         s = link.servo
@@ -118,7 +119,7 @@ def main() -> int:
                 bad += 1
                 disarm_and_wait(link)
                 continue
-            link.set_cmd(1, 0, ARM)
+            link.set_cmd(-1, 0, ARM)
             time.sleep(0.15)
             n_lat = len(link.latencies)
             link.heartbeat = False

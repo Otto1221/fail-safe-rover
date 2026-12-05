@@ -3,11 +3,15 @@
  * Every decision about whether the wheels may move is made here, on the board.
  * The laptop only sends what the operator wants (speed, steer, ARM/ESTOP/CLEAR).
  *
- * Step 3 states and transitions:
+ * States and transitions:
  *   BOOT          -> DISARMED       right after init (servos already at neutral)
  *   DISARMED      -> DRIVING        fresh CMD with ARM, |speed| and |steer| <= ARM_MAX_START,
  *                                   and ARM was seen OFF since entering DISARMED ("must re-arm")
  *   DRIVING       -> DISARMED       ARM released
+ *   DRIVING       -> OBSTACLE_HOLD  distance < OBSTACLE_STOP_MM while speed > 0: F04.
+ *                                   Forward blocked, reverse and turning allowed.
+ *   OBSTACLE_HOLD -> DRIVING        distance > OBSTACLE_CLEAR_MM (no reading doesn't count)
+ *   OBSTACLE_HOLD -> DISARMED       ARM released
  *   any moving/idle state -> SAFE_STOP   heartbeat lost (no CMD for HB_TIMEOUT_MS): F01,
  *                                   or > CRC_BURST_MAX bad frames in 1 s: F02.
  *                                   Servos to neutral at once, LATENCY frame sent.
@@ -15,7 +19,7 @@
  *   any           -> LATCHED_FAULT  CMD with ESTOP: F09
  *   LATCHED_FAULT -> DISARMED       CMD with CLEAR_FAULT and without ESTOP (or the reset button)
  * Logged only (no state change): F03 sequence gaps, F06 UART hardware errors.
- * Later steps: OBSTACLE_HOLD (step 4), watchdog-reset boot -> LATCHED_FAULT F05 (step 5).
+ * Later step: watchdog-reset boot -> LATCHED_FAULT F05 (step 5).
  *
  * LATENCY frame (ID_LATENCY), 4 bytes, big-endian:
  *   uint16 stop_latency_ms  fault condition (heartbeat deadline = last CMD + 100 ms,
@@ -34,11 +38,11 @@ void safety_init(uint32_t now_ms);
 /* Run every SAFETY_PERIOD_MS. */
 void safety_step(uint32_t now_ms);
 
-/* True only in DRIVING: drive the wheels with *speed / *steer.
- * False: the wheels must be at neutral. */
+/* True in DRIVING and OBSTACLE_HOLD: drive the wheels with *speed / *steer
+ * (in OBSTACLE_HOLD speed is never > 0). False: the wheels must be at neutral. */
 bool safety_output(int8_t *speed, int8_t *steer);
 
 uint8_t safety_state(void);          /* STATE_* in protocol.h */
-uint8_t safety_active_fault(void);   /* fault that caused SAFE_STOP / LATCHED_FAULT, else FAULT_NONE */
+uint8_t safety_active_fault(void);   /* why we're in SAFE_STOP / LATCHED_FAULT / OBSTACLE_HOLD, else FAULT_NONE */
 
 #endif /* SAFETY_H */

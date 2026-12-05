@@ -31,6 +31,8 @@
                                    (speed, steer, flags, rx seq, uint32 rover ms) */
 #define ID_SERVO_ECHO   0x7F1u  /* rover -> laptop, debug, 10 Hz: uint16 pulse L, pulse R,
                                    neutral L, neutral R (us) */
+#define ID_ULTRA_ECHO   0x7F2u  /* rover -> laptop, debug, 10 Hz: uint16 last echo us,
+                                   pings, echoes, timeouts */
 
 /* CMD flags byte. */
 #define CMD_FLAG_ARM          0x01u

@@ -8,6 +8,7 @@
 #include "../common/uart0.h"
 #include "link.h"
 #include "servo.h"
+#include "ultrasonic.h"
 
 #define CRC_SLOTS     10u    /* 10 x 100 ms = the 1 s window for F02 */
 #define CRC_SLOT_MS  100u
@@ -145,6 +146,11 @@ void safety_step(uint32_t now)
     bool crc_burst = crc_errors_last_second(now) > CRC_BURST_MAX;
     hb_was_valid = hb_valid;
 
+    /* DISTANCE_NONE (no reading) is neither near nor clear. */
+    uint16_t dist = ultrasonic_distance_mm();
+    bool near = dist != DISTANCE_NONE && dist < OBSTACLE_STOP_MM;
+    bool clear = dist != DISTANCE_NONE && dist > OBSTACLE_CLEAR_MM;
+
     log_link_faults(now);
 
     if (state == STATE_BOOT) {
@@ -186,6 +192,24 @@ void safety_step(uint32_t now)
             enter_disarmed();
         } else {
             drive_cmd = cmd;
+            if (near && cmd.speed > 0) {
+                servo_neutral();          /* stop now; control then allows reverse/turning */
+                state = STATE_OBSTACLE_HOLD;
+                active_fault = FAULT_F04_OBSTACLE;
+                fault_log(FAULT_F04_OBSTACLE, now);
+            }
+        }
+        break;
+
+    case STATE_OBSTACLE_HOLD:
+        if (!(cmd.flags & CMD_FLAG_ARM)) {
+            enter_disarmed();
+        } else {
+            drive_cmd = cmd;
+            if (clear) {                  /* > 300 mm: the 100 mm gap stops flicker at the edge */
+                state = STATE_DRIVING;
+                active_fault = FAULT_NONE;
+            }
         }
         break;
 
@@ -215,12 +239,17 @@ void safety_step(uint32_t now)
 
 bool safety_output(int8_t *speed, int8_t *steer)
 {
-    if (state != STATE_DRIVING) {
-        return false;
+    if (state == STATE_DRIVING) {
+        *speed = drive_cmd.speed;
+        *steer = drive_cmd.steer;
+        return true;
     }
-    *speed = drive_cmd.speed;
-    *steer = drive_cmd.steer;
-    return true;
+    if (state == STATE_OBSTACLE_HOLD) {
+        *speed = drive_cmd.speed > 0 ? 0 : drive_cmd.speed;   /* forward blocked, reverse allowed */
+        *steer = drive_cmd.steer;
+        return true;
+    }
+    return false;
 }
 
 uint8_t safety_state(void)
