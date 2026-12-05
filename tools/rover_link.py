@@ -72,11 +72,16 @@ class RoverLink:
     def set_neutral(self, side: int, pulse_us: int) -> None:
         self.send(P.ID_SET_NEUTRAL, P.set_neutral_payload(side, pulse_us))
 
-    def send_corrupt_cmd(self) -> None:
-        """Test only: one CMD with a broken CRC. Doesn't use up a SEQ number,
-        because the rover drops it before its SEQ check."""
+    def send_corrupt_cmd(self, speed: Optional[int] = None, steer: Optional[int] = None,
+                         flags: Optional[int] = None) -> None:
+        """Test only: one CMD with a broken CRC (by default carrying the current
+        speed/steer/flags). Doesn't use up a SEQ number, because the rover drops
+        it before its SEQ check."""
+        sp = self.speed if speed is None else speed
+        st = self.steer if steer is None else steer
+        fl = self.flags if flags is None else flags
         with self._lock:
-            raw = bytearray(P.encode(P.ID_CMD, self._seq, P.cmd_payload(self.speed, self.steer, self.flags)))
+            raw = bytearray(P.encode(P.ID_CMD, self._seq, P.cmd_payload(sp, st, fl)))
             raw[-1] ^= 0x01
             self.ser.write(bytes(raw))
 
