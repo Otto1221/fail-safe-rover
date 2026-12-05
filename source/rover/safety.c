@@ -207,7 +207,7 @@ void safety_step(uint32_t now)
          * stop the spin at once. The operator's speed/steer are ignored here. */
         if (!(cmd.flags & CMD_FLAG_ARM)) {
             enter_disarmed();
-        } else if ((uint32_t)(now - turn_start_ms) >= TURN_180_MS) {
+        } else if ((uint32_t)(now - turn_start_ms) >= TURN_MS) {
             drive_cmd = cmd;              /* back to driving: still < 10 cm and forward = turn again */
             state = STATE_DRIVING;
             active_fault = FAULT_NONE;
@@ -246,7 +246,7 @@ bool safety_output(int8_t *speed, int8_t *steer)
         return true;
     }
     if (state == STATE_OBSTACLE_TURN) {
-        *speed = 0;                       /* spin in place, ~180 degrees */
+        *speed = 0;                       /* spin in place, ~90 degrees */
         *steer = TURN_STEER;
         return true;
     }

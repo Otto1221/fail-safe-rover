@@ -33,7 +33,7 @@ import protocol as P  # noqa: E402
 from rover_link import RoverLink  # noqa: E402
 
 LEVELS = [20, 30, 40, 60, 80, 100]   # drive speed, % of full
-DEFAULT_LEVEL = 1                     # 30 %
+DEFAULT_LEVEL = 3                     # 60 % (was 30 %, doubled 2026-12-05)
 CLEAR_PULSE_S = 0.3                   # CLEAR_FAULT flag is sent for this long
 UI_TIMEOUT_S = 0.25                   # window frozen this long -> stop the heartbeat
 W, H = 660, 500

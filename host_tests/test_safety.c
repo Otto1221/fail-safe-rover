@@ -255,19 +255,19 @@ int main(void)
           "OBSTACLE_TURN: spins in place (speed 0, steer TURN_STEER)");
     { uint8_t c[4]; CHECK(fault_recent(c, 4) >= 1 && c[0] == FAULT_F04_OBSTACLE, "F04 in the fault log"); }
     f_distance = 1000;                         /* the spin points the sensor away */
-    run(TURN_180_MS / 2u, true, -60, -60, CMD_FLAG_ARM);
+    run(TURN_MS / 2u, true, -60, -60, CMD_FLAG_ARM);
     CHECK(safety_state() == STATE_OBSTACLE_TURN && safety_output(&sp, &st) && sp == 0 && st == TURN_STEER,
           "mid-turn: operator speed/steer ignored, a clear path doesn't end it early");
-    while (safety_state() == STATE_OBSTACLE_TURN && now_ms - turn_at < TURN_180_MS + 100u) {
+    while (safety_state() == STATE_OBSTACLE_TURN && now_ms - turn_at < TURN_MS + 100u) {
         run(1, true, 40, 0, CMD_FLAG_ARM);
     }
     uint32_t spun = now_ms - turn_at;
-    CHECK(spun >= TURN_180_MS && spun < TURN_180_MS + SAFETY_PERIOD_MS, "spin lasts TURN_180_MS");
+    CHECK(spun >= TURN_MS && spun < TURN_MS + SAFETY_PERIOD_MS, "spin lasts TURN_MS");
     CHECK(safety_state() == STATE_DRIVING && safety_active_fault() == FAULT_NONE, "after the spin: DRIVING, F04 cleared");
     run(20, true, 40, 0, CMD_FLAG_ARM);
     CHECK(safety_output(&sp, &st) && sp == 40 && st == 0, "after the spin: follows the CMD again");
-    printf("  obstacle turn: spun %u ms (TURN_180_MS %u, steer %d)\n",
-           (unsigned)spun, (unsigned)TURN_180_MS, TURN_STEER);
+    printf("  obstacle turn: spun %u ms (TURN_MS %u, steer %d)\n",
+           (unsigned)spun, (unsigned)TURN_MS, TURN_STEER);
 
     /* Still < 10 cm after a spin (a corner) and still forward: turns again. */
     f_distance = 60;
