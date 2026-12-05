@@ -41,7 +41,7 @@ W, H = 660, 500
 WHITE, BLACK, GREY = (255, 255, 255), (20, 20, 20), (110, 110, 110)
 GREEN, ORANGE, RED, BLUE = (0, 140, 60), (220, 120, 0), (200, 0, 0), (30, 80, 200)
 STATE_COLOURS = {"DRIVING": GREEN, "DISARMED": BLUE, "SAFE_STOP": ORANGE,
-                 "LATCHED_FAULT": RED, "OBSTACLE_HOLD": ORANGE, "BOOT": GREY}
+                 "LATCHED_FAULT": RED, "OBSTACLE_TURN": ORANGE, "BOOT": GREY}
 
 HELP = ["arrows: drive (hold)   A: arm   space: E-STOP   C: clear fault",
         "H: pause heartbeat   F: fault log   - / =: speed   Q: quit"]
@@ -119,15 +119,15 @@ class Remote:
         state = st["state_name"] if st else None
         # The rover stopped being armed (safe stop, e-stop, fault): show ARM off
         # here too, so one press of A re-arms (the rover requires ARM off -> on).
-        # OBSTACLE_HOLD is still armed: reverse works there.
-        armed = ("DRIVING", "OBSTACLE_HOLD")
+        # OBSTACLE_TURN is still armed: the rover drives again after the spin.
+        armed = ("DRIVING", "OBSTACLE_TURN")
         if self.last_state in armed and state not in armed and self.arm:
             self.arm = False
             self.message = "Rover stopped (%s). Press A to re-arm." % (st["fault_name"] if st else "?")
-        if state == "OBSTACLE_HOLD" and self.last_state != "OBSTACLE_HOLD":
-            self.message = "OBSTACLE: forward blocked until > 30 cm. Reverse (down arrow) works."
-        elif state == "DRIVING" and self.last_state == "OBSTACLE_HOLD":
-            self.message = "Path clear: forward allowed again."
+        if state == "OBSTACLE_TURN" and self.last_state != "OBSTACLE_TURN":
+            self.message = "OBSTACLE < 10 cm: rover is turning around (arrows ignored)."
+        elif state == "DRIVING" and self.last_state == "OBSTACLE_TURN":
+            self.message = "Turn done: driving again."
         if self.arm and state == "DISARMED" and time.monotonic() - self.arm_pressed_at > 0.4:
             self.message = "Rover won't arm while moving is commanded: release the arrows."
         self.last_state = state

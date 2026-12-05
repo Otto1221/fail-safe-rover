@@ -230,51 +230,76 @@ int main(void)
     CHECK(n == 2 && f03 == 2, "15 gaps in 1.5 s -> F03 logged twice (rate-limited)");
     CHECK(safety_state() == STATE_DISARMED, "sequence gaps alone don't change state");
 
-    /* Distance math: 1166 us echo = 199 mm, 1749 us = 299 mm. */
+    /* Distance math: 1166 us echo = 199 mm, 1749 us = 299 mm, 10 cm = ~584 us. */
     CHECK(ultrasonic_us_to_mm(1166) == 199 && ultrasonic_us_to_mm(1749) == 299
+          && ultrasonic_us_to_mm(583) == 99 && ultrasonic_us_to_mm(584) == 100
           && ultrasonic_us_to_mm(30000) == 5145, "echo us -> mm");
 
-    /* Obstacle hold. */
+    /* Obstacle turn-around: < 10 cm while driving forward -> timed spin, then DRIVING. */
     to_driving();
     f_distance = 150;
-    run(100, true, 0, 20, CMD_FLAG_ARM);
-    CHECK(safety_state() == STATE_DRIVING, "obstacle at 150 mm, not moving forward: stays DRIVING");
-    run(100, true, -30, 0, CMD_FLAG_ARM);
-    CHECK(safety_state() == STATE_DRIVING, "obstacle at 150 mm, reversing: stays DRIVING");
-    f_neutral_calls = 0;
-    run(25, true, 40, 10, CMD_FLAG_ARM);
-    CHECK(safety_state() == STATE_OBSTACLE_HOLD && safety_active_fault() == FAULT_F04_OBSTACLE,
-          "forward with obstacle at 150 mm -> OBSTACLE_HOLD F04");
-    CHECK(f_neutral_calls > 0, "entering OBSTACLE_HOLD stops the wheels at once");
-    CHECK(safety_output(&sp, &st) && sp == 0 && st == 10, "OBSTACLE_HOLD: forward blocked (speed 0), steer kept");
-    { uint8_t c[4]; CHECK(fault_recent(c, 4) >= 1 && c[0] == FAULT_F04_OBSTACLE, "F04 in the fault log"); }
-    run(40, true, -30, 0, CMD_FLAG_ARM);
-    CHECK(safety_output(&sp, &st) && sp == -30, "OBSTACLE_HOLD: reverse allowed");
-    f_distance = 250;
     run(100, true, 40, 0, CMD_FLAG_ARM);
-    CHECK(safety_state() == STATE_OBSTACLE_HOLD && safety_output(&sp, &st) && sp == 0,
-          "250 mm (inside the 200..300 gap): still holding");
-    f_distance = DISTANCE_NONE;
-    run(200, true, 40, 0, CMD_FLAG_ARM);
-    CHECK(safety_state() == STATE_OBSTACLE_HOLD, "no reading: still holding");
-    f_distance = 350;
+    CHECK(safety_state() == STATE_DRIVING, "obstacle at 150 mm (> 10 cm): keeps driving");
+    run(40, true, 0, 20, CMD_FLAG_ARM);        /* latest CMD no longer forward before it gets close */
+    f_distance = 80;
+    run(100, true, 0, 20, CMD_FLAG_ARM);
+    CHECK(safety_state() == STATE_DRIVING, "obstacle at 80 mm, not moving forward: stays DRIVING");
+    run(100, true, -30, 0, CMD_FLAG_ARM);
+    CHECK(safety_state() == STATE_DRIVING, "obstacle at 80 mm, reversing: stays DRIVING");
+    t = 0;
+    while (safety_state() == STATE_DRIVING && t < 100u) { run(1, true, 40, -10, CMD_FLAG_ARM); t++; }
+    uint32_t turn_at = now_ms;
+    CHECK(safety_state() == STATE_OBSTACLE_TURN && safety_active_fault() == FAULT_F04_OBSTACLE,
+          "forward with obstacle at 80 mm -> OBSTACLE_TURN F04");
+    CHECK(safety_output(&sp, &st) && sp == 0 && st == TURN_STEER,
+          "OBSTACLE_TURN: spins in place (speed 0, steer TURN_STEER)");
+    { uint8_t c[4]; CHECK(fault_recent(c, 4) >= 1 && c[0] == FAULT_F04_OBSTACLE, "F04 in the fault log"); }
+    f_distance = 1000;                         /* the spin points the sensor away */
+    run(TURN_180_MS / 2u, true, -60, -60, CMD_FLAG_ARM);
+    CHECK(safety_state() == STATE_OBSTACLE_TURN && safety_output(&sp, &st) && sp == 0 && st == TURN_STEER,
+          "mid-turn: operator speed/steer ignored, a clear path doesn't end it early");
+    while (safety_state() == STATE_OBSTACLE_TURN && now_ms - turn_at < TURN_180_MS + 100u) {
+        run(1, true, 40, 0, CMD_FLAG_ARM);
+    }
+    uint32_t spun = now_ms - turn_at;
+    CHECK(spun >= TURN_180_MS && spun < TURN_180_MS + SAFETY_PERIOD_MS, "spin lasts TURN_180_MS");
+    CHECK(safety_state() == STATE_DRIVING && safety_active_fault() == FAULT_NONE, "after the spin: DRIVING, F04 cleared");
+    run(20, true, 40, 0, CMD_FLAG_ARM);
+    CHECK(safety_output(&sp, &st) && sp == 40 && st == 0, "after the spin: follows the CMD again");
+    printf("  obstacle turn: spun %u ms (TURN_180_MS %u, steer %d)\n",
+           (unsigned)spun, (unsigned)TURN_180_MS, TURN_STEER);
+
+    /* Still < 10 cm after a spin (a corner) and still forward: turns again. */
+    f_distance = 60;
     run(10, true, 40, 0, CMD_FLAG_ARM);
-    CHECK(safety_state() == STATE_DRIVING && safety_active_fault() == FAULT_NONE
-          && safety_output(&sp, &st) && sp == 40, "350 mm: back to DRIVING, forward allowed");
-    f_distance = DISTANCE_NONE;
+    CHECK(safety_state() == STATE_OBSTACLE_TURN, "still < 10 cm going forward after a spin: turns again");
+    f_neutral_calls = 0;
+    run(25, true, 0, 0, 0);
+    CHECK(safety_state() == STATE_DISARMED && f_neutral_calls > 0 && !safety_output(&sp, &st),
+          "ARM released mid-turn -> DISARMED, servos neutral");
+
+    /* Heartbeat loss and ESTOP still win during the spin. */
+    to_driving();
+    f_distance = 80;
+    run(25, true, 40, 0, CMD_FLAG_ARM);
+    CHECK(safety_state() == STATE_OBSTACLE_TURN, "(setup) turning");
+    f_neutral_calls = 0;
+    run(300, false, 0, 0, 0);
+    CHECK(safety_state() == STATE_SAFE_STOP && safety_active_fault() == FAULT_F01_HB_TIMEOUT
+          && f_neutral_calls > 0, "heartbeat lost mid-turn -> SAFE_STOP F01, servos neutral");
+    CHECK(!safety_output(&sp, &st), "SAFE_STOP: no drive output");
+    to_driving();
+    f_distance = 80;
+    run(25, true, 40, 0, CMD_FLAG_ARM);
+    run(25, true, 40, 0, CMD_FLAG_ARM | CMD_FLAG_ESTOP);
+    CHECK(safety_state() == STATE_LATCHED_FAULT && safety_active_fault() == FAULT_F09_ESTOP,
+          "ESTOP mid-turn -> LATCHED_FAULT F09");
+    CHECK(!safety_output(&sp, &st), "LATCHED: no drive output");
+
+    /* No reading never starts a turn. */
+    to_driving();
     run(200, true, 40, 0, CMD_FLAG_ARM);
     CHECK(safety_state() == STATE_DRIVING, "no reading while driving: keeps driving");
-    f_distance = 100;
-    run(25, true, 40, 0, CMD_FLAG_ARM);
-    run(25, true, 0, 0, 0);
-    CHECK(safety_state() == STATE_DISARMED, "ARM released in OBSTACLE_HOLD -> DISARMED");
-    to_driving();
-    f_distance = 100;
-    run(25, true, 40, 0, CMD_FLAG_ARM);
-    run(300, false, 0, 0, 0);
-    CHECK(safety_state() == STATE_SAFE_STOP && safety_active_fault() == FAULT_F01_HB_TIMEOUT,
-          "heartbeat lost in OBSTACLE_HOLD -> SAFE_STOP F01");
-    CHECK(!safety_output(&sp, &st), "SAFE_STOP: no drive output");
 
     /* Fault log order: newest first, 16 entries max. */
     fault_clear();

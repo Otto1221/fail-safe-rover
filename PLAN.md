@@ -33,7 +33,7 @@ No formal rubric published. If one appears on Canvas/Ed, add it here and re-chec
 | 3+ weeks / 2-3 labs of work | Yes |
 | Code in team COE/CIS GitHub repo | This repo |
 | Website from the repo | `docs/index.md` via GitHub Pages: design, block diagram, results table, video, changes list |
-| Video | Sun morning. Must show: USB cable pulled -> rover stops; obstacle hold; watchdog reset recovery |
+| Video | Sun morning. Must show: USB cable pulled -> rover stops; obstacle turn-around; watchdog reset recovery |
 
 ### Changes from our submitted proposal (put these on the website)
 - **One board, laptop as the remote**, instead of two KL46Z boards on a bus. Reduces integration risk given our timeline. The board still enforces every safety rule; the laptop only sends speed and steer.
@@ -133,10 +133,10 @@ CMD frames are the heartbeat. No valid CMD for 100 ms = link loss.
 Fault injection for heartbeat loss, bad CRC and sequence gaps is done **by the laptop** (stop sending, corrupt a CRC, skip SEQ). The rover just has to detect it.
 
 ## Rover safety state machine (rover/safety)
-States: BOOT, DISARMED, DRIVING, OBSTACLE_HOLD, SAFE_STOP, LATCHED_FAULT.
+States: BOOT, DISARMED, DRIVING, OBSTACLE_TURN, SAFE_STOP, LATCHED_FAULT.
 - BOOT -> DISARMED after init, servos at neutral.
 - DISARMED -> DRIVING when heartbeat valid AND ARM AND commanded speed near 0 (no lurch).
-- DRIVING -> OBSTACLE_HOLD when distance < 200 mm while moving forward. Forward blocked, reverse allowed. Back when > 300 mm.
+- DRIVING -> OBSTACLE_TURN when distance < 100 mm while moving forward (replaced the 200 mm obstacle hold, Dec 5): F04, the rover spins in place for TURN_180_MS (~180 degrees, calibrated by time; operator speed/steer ignored), then back to DRIVING. Heartbeat loss, ESTOP and ARM-off still stop it mid-turn.
 - any -> SAFE_STOP on heartbeat timeout (100 ms): servos neutral immediately, log F01, send LATENCY.
 - SAFE_STOP -> DISARMED after 500 ms of valid heartbeat. Must re-arm.
 - any -> LATCHED_FAULT on ESTOP or a watchdog-reset boot. Leave only with CLEAR_FAULT or the reset button.
@@ -173,7 +173,7 @@ Tasks: safety (5 ms: heartbeat age, obstacle, state, COP service), link_rx (drai
   3. Bad CRC: send 10 corrupted frames -> crc_errors += 10, rover never acts on them.
   4. Sequence gap: skip SEQ by 5 -> seq_errors increments, F03 logged.
   5. Watchdog: INJ_HANG -> reset, boots into LATCHED_FAULT with F05.
-  6. Obstacle (manual prompt: put a hand < 200 mm away) -> OBSTACLE_HOLD, reverse still works.
+  6. Obstacle (manual prompt: drive forward, hand < 100 mm away) -> OBSTACLE_TURN, then DRIVING after the spin.
   Write results to `tests/results.md` as a table for the website.
 
 ## Repo layout
@@ -193,7 +193,7 @@ docs/    index.md
 | Sat 3:30-5:30 | 1. SysTick timebase, UART0 ring buffers, CRC + protocol in C and Python, host tests pass | Laptop sends a CMD, board echoes a STATUS |
 | Sat 5:30-7:00 | 2. Servo PWM + neutral calibration (Siai can wire chassis in parallel) | Wheels stop at neutral, spin both ways |
 | Sat 7:00-9:00 | 3. remote.py driving + safety state machine + heartbeat timeout + latency | Drive with arrows; pull USB, rover stops |
-| Sat 9:00-10:30 | 4. Ultrasonic + obstacle hold | Hand in front stops forward motion |
+| Sat 9:00-10:30 | 4. Ultrasonic + obstacle turn-around | Hand < 10 cm in front while driving forward: rover spins ~180 degrees |
 | Sat 10:30-12:00 | 5. Watchdog supervisor, fault log in `.noinit`, reset cause, LED fault blinks | INJ_HANG -> reset -> F05 latched |
 | Sun morning | 6. pytest suite + results.md. Move tasks onto the lab scheduler if time | All tests pass, results table filled |
 | Sun midday | 7. Record video (the three clips above) | Video uploaded |

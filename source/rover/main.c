@@ -1,4 +1,4 @@
-/* main.c - build step 4: ultrasonic distance + obstacle hold (on top of step 3's driving).
+/* main.c - build step 4: ultrasonic distance + obstacle turn-around (on top of step 3's driving).
  *
  * Runs: 48 MHz clock, 1 kHz SysTick, interrupt-driven UART0, frame parser,
  * TPM1 PWM to both wheel servos, and these tasks from a SysTick-timed loop
@@ -6,11 +6,11 @@
  *   link     every pass  drain the RX ring, parse frames, keep the latest CMD
  *   safety   5 ms        state machine (safety.c): ARM, ESTOP, heartbeat timeout, CRC burst
  *   sensor   every pass  ultrasonic: ping every 50 ms, collect the echo (ultrasonic.c)
- *   control  20 ms       wheels follow the CMD in DRIVING (OBSTACLE_HOLD: no forward), else neutral
+ *   control  20 ms       wheels follow the CMD in DRIVING, spin in OBSTACLE_TURN, else neutral
  *   telemetry 100 ms     STATUS + SERVO_ECHO + ULTRA_ECHO frames
  *
  * LEDs (step 3; step 5 replaces red-steady with blinking the fault number):
- *   green: short blip every second = DISARMED, steady = DRIVING, fast blink = OBSTACLE_HOLD
+ *   green: short blip every second = DISARMED, steady = DRIVING, fast blink = OBSTACLE_TURN
  *   red:   steady = SAFE_STOP or LATCHED_FAULT (the laptop window says which fault)
  */
 #include <stdint.h>
@@ -28,7 +28,7 @@
 
 #define DISARMED_BLIP_PERIOD_MS 1000u
 #define DISARMED_BLIP_ON_MS       60u
-#define HOLD_BLINK_MS            100u
+#define TURN_BLINK_MS            100u
 
 static void send_status(void)
 {
@@ -71,7 +71,7 @@ static void update_leds(uint32_t now)
         led_green_on();
     } else if (s == STATE_DISARMED && (now % DISARMED_BLIP_PERIOD_MS) < DISARMED_BLIP_ON_MS) {
         led_green_on();
-    } else if (s == STATE_OBSTACLE_HOLD && (now / HOLD_BLINK_MS) % 2u == 0u) {
+    } else if (s == STATE_OBSTACLE_TURN && (now / TURN_BLINK_MS) % 2u == 0u) {
         led_green_on();
     } else {
         led_green_off();

@@ -20,6 +20,7 @@ static bool     arm_released;     /* ARM seen OFF since entering DISARMED */
 static bool     hb_was_valid;     /* heartbeat state at the previous step */
 static bool     healthy_run;      /* SAFE_STOP: link healthy since healthy_since */
 static uint32_t healthy_since;
+static uint32_t turn_start_ms;    /* OBSTACLE_TURN: when the spin started */
 
 static uint16_t crc_hist[CRC_SLOTS];   /* link_crc_errors() sampled every 100 ms */
 static uint8_t  crc_slot;              /* oldest sample = next one to overwrite */
@@ -146,10 +147,9 @@ void safety_step(uint32_t now)
     bool crc_burst = crc_errors_last_second(now) > CRC_BURST_MAX;
     hb_was_valid = hb_valid;
 
-    /* DISTANCE_NONE (no reading) is neither near nor clear. */
+    /* DISTANCE_NONE (no reading) is not near. */
     uint16_t dist = ultrasonic_distance_mm();
-    bool near = dist != DISTANCE_NONE && dist < OBSTACLE_STOP_MM;
-    bool clear = dist != DISTANCE_NONE && dist > OBSTACLE_CLEAR_MM;
+    bool near = dist != DISTANCE_NONE && dist < OBSTACLE_TURN_MM;
 
     log_link_faults(now);
 
@@ -163,7 +163,7 @@ void safety_step(uint32_t now)
         return;
     }
 
-    bool live = (state == STATE_DISARMED || state == STATE_DRIVING || state == STATE_OBSTACLE_HOLD);
+    bool live = (state == STATE_DISARMED || state == STATE_DRIVING || state == STATE_OBSTACLE_TURN);
     if (live && lost_hb) {
         enter_safe_stop(FAULT_F01_HB_TIMEOUT, now, deadline, true, deadline - HB_TIMEOUT_MS);
         return;
@@ -193,23 +193,24 @@ void safety_step(uint32_t now)
         } else {
             drive_cmd = cmd;
             if (near && cmd.speed > 0) {
-                servo_neutral();          /* stop now; control then allows reverse/turning */
-                state = STATE_OBSTACLE_HOLD;
+                /* The control task starts the spin at its next run (<= 20 ms). */
+                state = STATE_OBSTACLE_TURN;
+                turn_start_ms = now;
                 active_fault = FAULT_F04_OBSTACLE;
                 fault_log(FAULT_F04_OBSTACLE, now);
             }
         }
         break;
 
-    case STATE_OBSTACLE_HOLD:
+    case STATE_OBSTACLE_TURN:
+        /* Heartbeat loss, CRC burst and ESTOP were handled above, so they still
+         * stop the spin at once. The operator's speed/steer are ignored here. */
         if (!(cmd.flags & CMD_FLAG_ARM)) {
             enter_disarmed();
-        } else {
-            drive_cmd = cmd;
-            if (clear) {                  /* > 300 mm: the 100 mm gap stops flicker at the edge */
-                state = STATE_DRIVING;
-                active_fault = FAULT_NONE;
-            }
+        } else if ((uint32_t)(now - turn_start_ms) >= TURN_180_MS) {
+            drive_cmd = cmd;              /* back to driving: still < 10 cm and forward = turn again */
+            state = STATE_DRIVING;
+            active_fault = FAULT_NONE;
         }
         break;
 
@@ -244,9 +245,9 @@ bool safety_output(int8_t *speed, int8_t *steer)
         *steer = drive_cmd.steer;
         return true;
     }
-    if (state == STATE_OBSTACLE_HOLD) {
-        *speed = drive_cmd.speed > 0 ? 0 : drive_cmd.speed;   /* forward blocked, reverse allowed */
-        *steer = drive_cmd.steer;
+    if (state == STATE_OBSTACLE_TURN) {
+        *speed = 0;                       /* spin in place, ~180 degrees */
+        *steer = TURN_STEER;
         return true;
     }
     return false;
