@@ -136,7 +136,7 @@ Fault injection for heartbeat loss, bad CRC and sequence gaps is done **by the l
 States: BOOT, DISARMED, DRIVING, OBSTACLE_TURN, SAFE_STOP, LATCHED_FAULT.
 - BOOT -> DISARMED after init, servos at neutral.
 - DISARMED -> DRIVING when heartbeat valid AND ARM AND commanded speed near 0 (no lurch).
-- DRIVING -> OBSTACLE_TURN when distance < 100 mm while moving forward (replaced the 200 mm obstacle hold, Dec 5): F04, the rover spins in place for TURN_MS (~90 degrees, calibrated by time; operator speed/steer ignored), then back to DRIVING. Heartbeat loss, ESTOP and ARM-off still stop it mid-turn.
+- DRIVING -> OBSTACLE_TURN when distance < 100 mm while moving forward (replaced the 200 mm obstacle hold, Dec 5): F04, the rover spins in place for TURN_MS (~180 degrees, calibrated by time; operator speed/steer ignored), then back to DRIVING. Heartbeat loss, ESTOP and ARM-off still stop it mid-turn.
 - any -> SAFE_STOP on heartbeat timeout (100 ms): servos neutral immediately, log F01, send LATENCY.
 - SAFE_STOP -> DISARMED after 500 ms of valid heartbeat. Must re-arm.
 - any -> LATCHED_FAULT on ESTOP or a watchdog-reset boot. Leave only with CLEAR_FAULT or the reset button.
@@ -193,7 +193,7 @@ docs/    index.md
 | Sat 3:30-5:30 | 1. SysTick timebase, UART0 ring buffers, CRC + protocol in C and Python, host tests pass | Laptop sends a CMD, board echoes a STATUS |
 | Sat 5:30-7:00 | 2. Servo PWM + neutral calibration (Siai can wire chassis in parallel) | Wheels stop at neutral, spin both ways |
 | Sat 7:00-9:00 | 3. remote.py driving + safety state machine + heartbeat timeout + latency | Drive with arrows; pull USB, rover stops |
-| Sat 9:00-10:30 | 4. Ultrasonic + obstacle turn-around | Hand < 10 cm in front while driving forward: rover spins ~90 degrees |
+| Sat 9:00-10:30 | 4. Ultrasonic + obstacle turn-around | Hand < 10 cm in front while driving forward: rover spins ~180 degrees |
 | Sat 10:30-12:00 | 5. Watchdog supervisor, fault log in `.noinit`, reset cause, LED fault blinks | INJ_HANG -> reset -> F05 latched |
 | Sun morning | 6. pytest suite + results.md. Move tasks onto the lab scheduler if time | All tests pass, results table filled |
 | Sun midday | 7. Record video (the three clips above) | Video uploaded |

@@ -246,7 +246,7 @@ bool safety_output(int8_t *speed, int8_t *steer)
         return true;
     }
     if (state == STATE_OBSTACLE_TURN) {
-        *speed = 0;                       /* spin in place, ~90 degrees */
+        *speed = 0;                       /* spin in place, ~180 degrees */
         *steer = TURN_STEER;
         return true;
     }

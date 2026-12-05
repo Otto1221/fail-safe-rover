@@ -43,7 +43,7 @@
 #define STATE_BOOT            0u
 #define STATE_DISARMED        1u
 #define STATE_DRIVING         2u
-#define STATE_OBSTACLE_TURN   3u   /* obstacle < 10 cm: timed spin in place (~90 deg) */
+#define STATE_OBSTACLE_TURN   3u   /* obstacle < 10 cm: timed spin in place (~180 deg) */
 #define STATE_SAFE_STOP       4u
 #define STATE_LATCHED_FAULT   5u
 

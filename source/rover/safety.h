@@ -11,7 +11,7 @@
  *   DRIVING       -> OBSTACLE_TURN  distance < OBSTACLE_TURN_MM (10 cm) while speed > 0: F04.
  *                                   The rover spins in place (speed 0, steer TURN_STEER)
  *                                   and ignores the operator's speed/steer.
- *   OBSTACLE_TURN -> DRIVING        after TURN_MS (~90 degrees, calibrated by time)
+ *   OBSTACLE_TURN -> DRIVING        after TURN_MS (~180 degrees, calibrated by time)
  *   OBSTACLE_TURN -> DISARMED       ARM released
  *   any moving/idle state -> SAFE_STOP   heartbeat lost (no CMD for HB_TIMEOUT_MS): F01,
  *                                   or > CRC_BURST_MAX bad frames in 1 s: F02.
