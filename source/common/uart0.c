@@ -1,19 +1,42 @@
-/* uart0.c - polled UART0 driver for the debug CLI.
+/* uart0.c - interrupt-driven UART0 with RX and TX ring buffers.
  *
  * Register descriptions: KL46 RM chapter "Universal Asynchronous
  * Receiver/Transmitter (UART0)" (UART0 is a different block from UART1/2,
  * which have their own chapter), plus the SIM and PORT chapters.
  * PTA1/PTA2 = UART0_RX/TX on ALT2: KL46 RM chapter "Signal Multiplexing and
  * Signal Descriptions", pinout table, and the FRDM-KL46Z schematic (OpenSDA).
+ * NVIC: ARM "Cortex-M0+ Devices Generic User Guide", section 4.2.
+ *
+ * Concurrency (PLAN.md): the ISR uses the rings directly; every task-side
+ * access is inside __disable_irq() so the ISR can't run halfway through it.
+ * No locks in the ISR.
  */
 #include "uart0.h"
 #include "config.h"
+#include "ring_buffer.h"
 #include "MKL46Z4.h"
 
-#define UART0_OSR 16u   /* oversampling: each bit sampled 16 times */
+#define UART0_OSR     16u    /* oversampling: each bit sampled 16 times */
+#define RX_RING_SIZE  256u   /* power of two; 22 ms of input at 115200 baud */
+#define TX_RING_SIZE  512u   /* power of two */
+
+/* UART0_S1 error flags. On UART0 these are write-1-to-clear. */
+#define S1_ERROR_MASK (UART0_S1_OR_MASK | UART0_S1_NF_MASK | UART0_S1_FE_MASK | UART0_S1_PF_MASK)
+
+static uint8_t rx_storage[RX_RING_SIZE];
+static uint8_t tx_storage[TX_RING_SIZE];
+static ring_buffer_t rx_ring;
+static ring_buffer_t tx_ring;
+
+static volatile uint32_t rx_overflow;
+static volatile uint32_t hw_errors;
+static volatile uint32_t tx_dropped;
 
 void uart0_init(uint32_t baud)
 {
+    rb_init(&rx_ring, rx_storage, RX_RING_SIZE);
+    rb_init(&tx_ring, tx_storage, TX_RING_SIZE);
+
     /* SIM_SCGC4: UART0=1 clock gate on. SIM_SCGC5: PORTA=1 so we can set the pin mux. */
     SIM->SCGC4 |= SIM_SCGC4_UART0_MASK;
     SIM->SCGC5 |= SIM_SCGC5_PORTA_MASK;
@@ -26,7 +49,7 @@ void uart0_init(uint32_t baud)
     PORTA->PCR[1] = PORT_PCR_MUX(2);
     PORTA->PCR[2] = PORT_PCR_MUX(2);
 
-    /* UART0_C2: TE=0, RE=0. Transmitter and receiver must be off while we change the baud rate. */
+    /* UART0_C2: TE=0, RE=0, all interrupts off. Must be off while we change the baud rate. */
     UART0->C2 = 0u;
 
     /* UART0_C1: all 0 = 8 data bits, no parity. UART0_C3: no error interrupts, normal TX polarity. */
@@ -46,54 +69,87 @@ void uart0_init(uint32_t baud)
     UART0->BDL = UART0_BDL_SBR(sbr & 0xFFu);
 
     /* UART0_S1: OR, NF, FE, PF are write-1-to-clear on UART0. Clear leftovers. */
-    UART0->S1 = UART0_S1_OR_MASK | UART0_S1_NF_MASK | UART0_S1_FE_MASK | UART0_S1_PF_MASK;
+    UART0->S1 = S1_ERROR_MASK;
 
-    /* UART0_C2: TE=1, RE=1 enable transmitter and receiver (no interrupts yet). */
-    UART0->C2 = UART0_C2_TE_MASK | UART0_C2_RE_MASK;
+    /* UART0_C2: TE=1 transmitter on, RE=1 receiver on, RIE=1 interrupt when a
+     * byte arrives (RDRF). TIE (transmit-empty interrupt) is turned on only
+     * while the TX ring has bytes, by uart0_write(). */
+    UART0->C2 = UART0_C2_TE_MASK | UART0_C2_RE_MASK | UART0_C2_RIE_MASK;
+
+    /* NVIC_ISER: let the UART0 interrupt (IRQ 12) reach the CPU. */
+    NVIC_EnableIRQ(UART0_IRQn);
 }
 
-void uart0_putc(char c)
+/* Replaces the weak default in startup/startup_mkl46z4.c (vector "UART0_IRQHandler"). */
+void UART0_IRQHandler(void)
 {
-    /* UART0_S1 TDRE=1: transmit data register empty, safe to write the next byte. */
-    while ((UART0->S1 & UART0_S1_TDRE_MASK) == 0u) {
+    uint8_t s1 = UART0->S1;                      /* UART0_S1: read status first */
+    uint8_t errors = s1 & S1_ERROR_MASK;
+
+    /* UART0_S1 RDRF=1: a byte is waiting in UART0_D; reading D clears RDRF. */
+    if (s1 & UART0_S1_RDRF_MASK) {
+        uint8_t byte = UART0->D;
+        if (errors & (UART0_S1_NF_MASK | UART0_S1_FE_MASK | UART0_S1_PF_MASK)) {
+            /* Noise, framing or parity error on this byte: it is garbage
+             * (e.g. a break while the USB cable is unplugged). Drop it. */
+        } else if (!rb_put(&rx_ring, byte)) {
+            rx_overflow++;
+        }
     }
-    UART0->D = (uint8_t)c;   /* UART0_D: writing queues the byte for transmit */
+
+    /* OR=1 (overrun): a byte arrived before the previous one was read. On UART0
+     * the receiver stores nothing new while OR is set, so clear it (write 1)
+     * or RX stops for good. Same write clears NF/FE/PF. */
+    if (errors != 0u) {
+        UART0->S1 = errors;
+        hw_errors++;
+    }
+
+    /* UART0_C2 TIE=1 and UART0_S1 TDRE=1: transmitter can take the next byte. */
+    if ((UART0->C2 & UART0_C2_TIE_MASK) && (s1 & UART0_S1_TDRE_MASK)) {
+        uint8_t byte;
+        if (rb_get(&tx_ring, &byte)) {
+            UART0->D = byte;                     /* UART0_D: writing queues the byte for transmit */
+        } else {
+            UART0->C2 &= (uint8_t)~UART0_C2_TIE_MASK;   /* ring empty: stop TDRE interrupts */
+        }
+    }
 }
 
-void uart0_puts(const char *s)
+bool uart0_read_byte(uint8_t *byte)
 {
-    while (*s != '\0') {
-        uart0_putc(*s++);
-    }
+    uint32_t primask = __get_PRIMASK();   /* restore, not blindly enable, in case IRQs were already off */
+    __disable_irq();
+    bool got = rb_get(&rx_ring, byte);
+    __set_PRIMASK(primask);
+    return got;
 }
 
-void uart0_put_u32(uint32_t value)
+bool uart0_write(const uint8_t *data, uint16_t len)
 {
-    char digits[10];   /* 4294967295 has 10 digits */
-    int n = 0;
-    do {
-        digits[n++] = (char)('0' + (value % 10u));
-        value /= 10u;
-    } while (value != 0u);
-    while (n > 0) {
-        uart0_putc(digits[--n]);
+    bool queued = false;
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (rb_free(&tx_ring) >= len) {
+        for (uint16_t i = 0; i < len; i++) {
+            (void)rb_put(&tx_ring, data[i]);
+        }
+        /* UART0_C2 TIE=1: interrupt whenever TDRE=1, so the ISR drains the ring. */
+        UART0->C2 |= UART0_C2_TIE_MASK;
+        queued = true;
+    } else {
+        tx_dropped++;
     }
+    __set_PRIMASK(primask);
+    return queued;
 }
 
-int uart0_getc(void)
+void uart0_get_stats(uart0_stats_t *out)
 {
-    uint8_t status = UART0->S1;
-
-    /* UART0_S1 OR=1 (overrun): a byte arrived before we read the previous one.
-     * On UART0 the receiver stores nothing new while OR is set, so clear it
-     * (write 1) or RX stops for good. The lost byte is gone either way. */
-    if (status & UART0_S1_OR_MASK) {
-        UART0->S1 = UART0_S1_OR_MASK;
-    }
-
-    /* UART0_S1 RDRF=1: a received byte is waiting in UART0_D. Reading D clears RDRF. */
-    if (status & UART0_S1_RDRF_MASK) {
-        return (int)UART0->D;
-    }
-    return -1;
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    out->rx_overflow = rx_overflow;
+    out->hw_errors = hw_errors;
+    out->tx_dropped = tx_dropped;
+    __set_PRIMASK(primask);
 }
