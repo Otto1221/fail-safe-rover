@@ -506,71 +506,61 @@
             -->
           </div>
         </section>
-        <section id="testing">
+            <section id="testing">
           <header>
-            <h2>Check the reply.</h2>
+            <h2>Test the fault responses.</h2>
             <p class="subtitle">Testing</p>
           </header>
           <div class="content">
-            <p>Open the terminal at 115200 baud, reset the board, and send <code>GET MS</code> twice, about one second apart.</p>
+            <p>We connected the FRDM-KL46Z to a laptop over USB serial. The Python test suite sent command frames, injected faults, and recorded status messages and servo pulse widths.</p>
             <div class="spread">
-              <div>
-                <p class="kicker">Expected behavior</p>
-                <h3>About 1,000 ms</h3>
-                <p>The second counter reading should increase by approximately one second.</p>
-              </div>
-              <div>
-                <p class="kicker">Observed result</p>
-                <h3>Bench measurements</h3>
-                <p>[Record both readings and their difference.]</p>
-              </div>
+              <div><p class="kicker">On-board results · December 5, 2026</p><h3>5 passed · 1 skipped</h3><p>Five automated checks passed. The obstacle-turn check requires a manual trial.</p></div>
+              <div><p class="kicker">Heartbeat loss · 20 trials</p><h3>20–24 ms after the deadline</h3><p>Both servo outputs returned to neutral in every trial. This measures the control output; physical stopping distance was not measured.</p></div>
             </div>
-            <div class="table-responsive" tabindex="0" role="region" aria-label="Scrollable firmware and rover test record">
+            <div class="table-responsive" tabindex="0" role="region" aria-label="On-board test results">
               <table>
-                <caption>Firmware and rover test record</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Check</th>
-                    <th scope="col">Procedure</th>
-                    <th scope="col">Expected behavior</th>
-                    <th scope="col">Observed result</th>
-                  </tr>
-                </thead>
+                <caption>FRDM-KL46Z test record · firmware revision 4543c82-dirty</caption>
+                <thead><tr><th scope="col">Test</th><th scope="col">Procedure</th><th scope="col">Observed behavior</th><th scope="col">Result</th></tr></thead>
                 <tbody>
                   <tr>
-                    <th scope="row">Startup</th>
-                    <td>Reset the board and watch the green LED.</td>
-                    <td>The LED toggles every 500 ms after startup.</td>
-                    <td>[Record observation.]</td>
+                    <th scope="row">1. Serial link</th>
+                    <td>Monitor STATUS frames for 10 seconds.</td>
+                    <td>100 frames received (10 Hz); the longest laptop-measured gap was 108 ms. Both CRC error counters stayed at zero.</td>
+                    <td>Pass</td>
                   </tr>
                   <tr>
-                    <th scope="row">Serial connection</th>
-                    <td>Send <code>PING</code>.</td>
-                    <td>The console returns <code>OK PONG</code>.</td>
-                    <td>[Record response.]</td>
+                    <th scope="row">2. Heartbeat loss (F01)</th>
+                    <td>Stop sending CMD frames in the DRIVING state. Both servo outputs should return to neutral after the command timeout.</td>
+                    <td>All 20 trials entered SAFE_STOP with F01. From the 100 ms deadline to the neutral pulse: 20–24 ms (mean 22.6 ms). From the last command: 120–124 ms (mean 122.7 ms).</td>
+                    <td>Pass</td>
                   </tr>
                   <tr>
-                    <th scope="row">Millisecond counter</th>
-                    <td>Send <code>GET MS</code> twice, approximately one second apart.</td>
-                    <td>The readings differ by approximately 1,000 ms.</td>
-                    <td>[Record both readings and the difference.]</td>
+                    <th scope="row">3. Corrupted frames (F02)</th>
+                    <td>Send 10 bad-CRC frames spaced 0.3 s apart, then a separate burst of 10 in 0.1 s while armed.</td>
+                    <td>The rover counted all 10 spaced errors and stayed DISARMED. The burst added 10 errors and triggered SAFE_STOP with F02. It returned to DISARMED after 1.2 s.</td>
+                    <td>Pass</td>
                   </tr>
                   <tr>
-                    <th scope="row">Command handling</th>
-                    <td>Send <code>ECHO TEST</code>, then send <code>BOGUS</code>.</td>
-                    <td>The console returns <code>OK TEST</code> and <code>ERR unknown_cmd=BOGUS</code>, respectively.</td>
-                    <td>[Record both responses.]</td>
+                    <th scope="row">4. Sequence gap (F03)</th>
+                    <td>Skip five sequence numbers and check the error counter and fault log.</td>
+                    <td>The gap incremented the sequence-error counter once. F03 appeared as the newest fault, and the rover stayed DISARMED.</td>
+                    <td>Pass</td>
                   </tr>
                   <tr>
-                    <th scope="row">Driving and fault response, if implemented</th>
-                    <td>[Describe the operator inputs tested and how you simulated a loss of commands.]</td>
-                    <td>[State what motion or safe state you expected and any timing requirement.]</td>
-                    <td>[Record observed motion, stop time, or other measurements.]</td>
+                    <th scope="row">5. Watchdog reset (F05)</th>
+                    <td>Inject a firmware hang in the DRIVING state. Check the reboot state, servo outputs, and response to ARM and CLEAR.</td>
+                    <td>In all three trials, the board rebooted into LATCHED_FAULT with F05 and reported neutral servo outputs. ARM was ignored until the fault was cleared. The laptop measured 371–466 ms of STATUS silence (mean 404 ms), including the hang, reset, and return of telemetry.</td>
+                    <td>Pass</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">6. Obstacle response (F04)</th>
+                    <td>While commanding forward motion, present an obstacle within 10 cm. Expect F04, entry into OBSTACLE_TURN, and a return to DRIVING after the timed turn.</td>
+                    <td>The manual test was skipped in this run. No distance, turn duration, or physical turn angle was recorded.</td>
+                    <td>Skipped</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <p class="test-summary">[Summarize which tests passed, what the results establish, and any limitation you observed.]</p>
           </div>
         </section>
         <section id="video">
