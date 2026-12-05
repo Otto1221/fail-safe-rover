@@ -1,181 +1,664 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RoverLink | An Embedded Drive-by-Wire Rover Prototype</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
-        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX"
-        crossorigin="anonymous">
-</head>
-<body>
-  <header class="bg-body-tertiary border-bottom py-4 py-md-5">
-    <div class="container">
-      <div class="col-lg-9 col-xl-8 mx-auto">
-        <p class="small text-body-secondary mb-2">ECE 3140 / CS 3420 · Embedded Systems Final Project · Fall 2026</p>
-        <h1 class="display-4 fw-semibold mb-2">RoverLink</h1>
-        <p class="lead mb-2">An Embedded Drive-by-Wire Rover Prototype</p>
-        <p class="text-body-secondary mb-4">Donglin Liu and Siai Li</p>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RoverLink | An Embedded Drive-by-Wire Rover Prototype</title>
+    <style>
+      :root {
+        --paper: #fafaf7;
+        --pane: #eaf0f4;
+        --ink: #25333e;
+        --blue: #365b75;
+        --muted: #54616b;
+        --rule: #cbd1d2;
+        --small: 15px;
+        --body: 18px;
+        --display: 48px;
+      }
 
-        <nav aria-label="Project sections">
-          <ul class="nav nav-underline row-gap-0" role="list">
-            <li class="nav-item"><a class="nav-link" href="#introduction">Introduction</a></li>
-            <li class="nav-item"><a class="nav-link" href="#system-overview">System Overview</a></li>
-            <li class="nav-item"><a class="nav-link" href="#video">Video</a></li>
-            <li class="nav-item"><a class="nav-link" href="#system-description">System Description</a></li>
-            <li class="nav-item"><a class="nav-link" href="#testing">Testing</a></li>
-            <li class="nav-item"><a class="nav-link" href="#resources">Resources</a></li>
-            <li class="nav-item"><a class="nav-link" href="#work-distribution">Work Distribution</a></li>
-            <li class="nav-item"><a class="nav-link" href="#ai-usage">AI Usage</a></li>
-          </ul>
-        </nav>
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-padding-top: 66px;
+      }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 400 var(--body)/1.55 'Helvetica Neue',Arial,'Liberation Sans',sans-serif;
+      }
+
+      h1,h2,h3,p,ol,ul {
+        margin: 0;
+      }
+
+      h1,h2,h3,strong {
+        font-weight: 600;
+      }
+
+      .wrap {
+        width: min(1136px, calc(100% - 104px));
+        margin: 0 auto;
+      }
+
+      .mast {
+        position: sticky;
+        top: 0;
+        background: var(--paper);
+        z-index: 3;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .bar {
+        height: 65px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: var(--body);
+        font-weight: 600;
+        letter-spacing: -.035em;
+        color: var(--ink);
+        text-decoration: none;
+      }
+
+      .brand::before {
+        content: "";
+        width: 20px;
+        height: 18px;
+        background: linear-gradient(90deg,var(--paper) 0%,var(--paper) 45%,var(--blue) 45%,var(--blue) 51%,var(--pane) 51%);
+        border: 1px solid var(--blue);
+        border-radius: 2px;
+      }
+
+      .bar p,.kicker,.note,.byline,.subtitle,nav a,caption {
+        font-size: var(--small);
+        color: var(--muted);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 185px minmax(0,1fr);
+        gap: 61px;
+        align-items: start;
+      }
+
+      nav {
+        position: sticky;
+        top: 122px;
+        padding: 0 0 0 1px;
+      }
+
+      nav ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      nav li {
+        position: relative;
+      }
+
+      nav li:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        width: 1px;
+        background: var(--rule);
+        left: 4px;
+        top: 50%;
+        height: 100%;
+        z-index: -1;
+      }
+
+      nav a {
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 38px;
+        color: var(--muted);
+      }
+
+      nav .dot {
+        flex: none;
+        width: 9px;
+        height: 9px;
+        border: 1px solid #aab4b7;
+        background: var(--paper);
+        border-radius: 100%;
+      }
+
+      nav a[aria-current] {
+        color: var(--blue);
+        font-weight: 600;
+      }
+
+      nav a[aria-current] .dot {
+        background: var(--blue);
+        border-color: var(--blue);
+      }
+
+      a {
+        color: var(--blue);
+        text-underline-offset: 3px;
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 4px;
+      }
+
+      article {
+        min-width: 0;
+      }
+
+      section {
+        padding: 49px 0 55px;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      h1,h2 {
+        font-size: var(--display);
+        line-height: 1.09;
+        letter-spacing: -.051em;
+      }
+
+      .subtitle {
+        margin-top: 6px;
+        color: var(--blue);
+      }
+
+      .content {
+        margin-top: 28px;
+      }
+
+      .content > p {
+        max-width: 65ch;
+      }
+
+      .content > p + p {
+        margin-top: 13px;
+      }
+
+      .content p.lead {
+        font-size: var(--body);
+        font-weight: 600;
+      }
+
+      .spread {
+        display: grid;
+        grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+        margin-top: 27px;
+        border-top: 1px solid var(--rule);
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .spread > div {
+        padding: 23px 26px 25px 0;
+        min-width: 0;
+      }
+
+      .spread > div + div {
+        padding-left: 26px;
+        background: var(--pane);
+        border-left: 1px solid var(--rule);
+      }
+
+      h3 {
+        font-size: var(--body);
+        line-height: 1.4;
+        letter-spacing: -.012em;
+      }
+
+      .spread .kicker {
+        margin-bottom: 13px;
+      }
+
+      .spread h3 + p,.joint h3 + p {
+        margin-top: 7px;
+      }
+
+      .spread p:not(.kicker) {
+        max-width: 36ch;
+      }
+
+      .note {
+        margin-top: 13px;
+      }
+
+      code,samp {
+        font: inherit;
+        font-weight: 600;
+      }
+
+      .rows {
+        margin-top: 23px;
+        border-top: 1px solid var(--rule);
+      }
+
+      .rows > div {
+        display: grid;
+        grid-template-columns: 176px 1fr;
+        gap: 16px;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--rule);
+      }
+
+      .joint {
+        padding: 20px 0 0;
+      }
+
+      .table-responsive {
+        overflow-x: auto;
+        margin-top: 24px;
+      }
+
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 660px;
+        font-size: var(--small);
+        text-align: left;
+      }
+
+      caption {
+        text-align: left;
+        margin-bottom: 10px;
+      }
+
+      td,th {
+        padding: 10px 12px 10px 0;
+        border-top: 1px solid var(--rule);
+        vertical-align: top;
+      }
+
+      th {
+        font-weight: 600;
+      }
+
+      #work-distribution .spread {
+        margin-top: 0;
+      }
+
+      ul {
+        padding-left: 1em;
+      }
+
+      ul li + li {
+        margin-top: 8px;
+      }
+
+      section:last-child {
+        min-height: calc(100vh - 66px);
+      }
+
+      .test-summary, figure, .video-frame {
+        margin: 20px 0 0;
+      }
+
+      figure img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+
+      figcaption {
+        margin-top: 6px;
+        font-size: var(--small);
+        color: var(--muted);
+      }
+
+      .video-frame iframe {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16/9;
+        border: 0;
+      }
+
+      @media (max-width:760px) {
+        :root {
+          --body: 17px;
+          --display: 36px;
+        }
+        html {
+          scroll-padding-top: 95px;
+        }
+        section:last-child {
+          min-height: calc(100vh - 95px);
+        }
+        .wrap {
+          width: calc(100% - 36px);
+        }
+        .layout {
+          display: block;
+        }
+        .bar {
+          height: 50px;
+        }
+        nav {
+          position: sticky;
+          top: 50px;
+          background: var(--paper);
+          z-index: 2;
+          overflow-x: auto;
+          border-bottom: 1px solid var(--rule);
+        }
+        nav ol {
+          display: flex;
+          gap: 20px;
+        }
+        nav a {
+          gap: 6px;
+          white-space: nowrap;
+          min-height: 43px;
+        }
+        nav li::after {
+          display: none;
+        }
+        section {
+          padding: 31px 0 37px;
+        }
+        .content {
+          margin-top: 21px;
+        }
+        .spread > div {
+          padding: 14px 12px;
+        }
+        .spread > div + div {
+          padding-left: 12px;
+        }
+        .rows > div {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+      }
+
+      @media (max-width:430px) {
+        .spread {
+          grid-template-columns: 1fr;
+        }
+        .spread > div + div {
+          border-left: 0;
+          border-top: 1px solid var(--rule);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="mast">
+      <div class="wrap bar">
+        <a href="#introduction" class="brand">RoverLink</a>
+        <p>ECE 3140 / CS 3420  ·  Fall 2026</p>
       </div>
-    </div>
-  </header>
+    </header>
+    <main class="wrap layout">
+      <nav aria-label="Sections">
+        <ol>
+          <li><a href="#introduction"><i class="dot" aria-hidden="true"></i>Introduction</a></li>
+          <li><a href="#system-overview"><i class="dot" aria-hidden="true"></i>System Overview</a></li>
+          <li><a href="#system-description"><i class="dot" aria-hidden="true"></i>System Description</a></li>
+          <li><a href="#testing"><i class="dot" aria-hidden="true"></i>Testing</a></li>
+          <li><a href="#video"><i class="dot" aria-hidden="true"></i>Video</a></li>
+          <li><a href="#work-distribution"><i class="dot" aria-hidden="true"></i>Work Distribution</a></li>
+          <li><a href="#resources"><i class="dot" aria-hidden="true"></i>Resources</a></li>
+          <li><a href="#ai-usage"><i class="dot" aria-hidden="true"></i>AI Usage</a></li>
+        </ol>
+      </nav>
+      <article>
+        <section id="introduction">
+          <header>
+            <h1>RoverLink</h1>
+            <p class="subtitle">Introduction</p>
+          </header>
+          <div class="content">
+            <p class="lead">An embedded drive-by-wire rover prototype.</p>
+            <p>RoverLink explores a simple question. How should a rover respond when valid commands stop arriving?</p>
+            <p>Our rover-side firmware runs on an NXP FRDM-KL46Z board. We use its status LEDs, millisecond counter, and serial console to check the board during bring-up.</p>
+            <p>[Summarize what the final rover demonstrated and one specific lesson from integrating or testing it.]</p>
+            <p class="byline">Donglin Liu and Siai Li</p>
+          </div>
+        </section>
+        <section id="system-overview">
+          <header>
+            <h2>Both ends of the link.</h2>
+            <p class="subtitle">System Overview</p>
+          </header>
+          <div class="content">
+            <p>A laptop sends a diagnostic command to the KL46Z. The board’s OpenSDA interface bridges USB to UART0 and carries the reply back to the terminal.</p>
+            <div class="spread" aria-label="Example serial exchange">
+              <div>
+                <p class="kicker">Laptop terminal</p>
+                <h3>Send <code>PING</code></h3>
+                <p>The operator enters a command in the serial terminal.</p>
+              </div>
+              <div>
+                <p class="kicker">KL46Z firmware</p>
+                <h3>Expect <code>OK PONG</code></h3>
+                <p>The firmware answers through the same serial connection.</p>
+              </div>
+            </div>
+            <p class="note">Serial settings  ·  115200 baud, 8 data bits, no parity, 1 stop bit</p>
+            <!--
+              Optional system diagram. Save the image beside this HTML file and uncomment the figure when it is ready.
+              <figure>
+                <img src="system-diagram.png" alt="Diagram of the connections between the operator, controller, and rover hardware.">
+                <figcaption>RoverLink system architecture.</figcaption>
+              </figure>
+            -->
+          </div>
+        </section>
+        <section id="system-description">
+          <header>
+            <h2>Bring up the board.</h2>
+            <p class="subtitle">System Description</p>
+          </header>
+          <div class="content">
+            <p>At startup, the firmware sets the core clock to 48 MHz before initializing SysTick and UART0.</p>
+            <div class="rows">
+              <div>
+                <h3>Startup and status</h3>
+                <p>The red LED stays on if clock initialization fails. In the main loop, the green LED toggles every 500 ms.</p>
+              </div>
+              <div>
+                <h3>Timebase</h3>
+                <p>SysTick generates an interrupt every millisecond. The firmware uses the counter to measure elapsed time. This leaves the course scheduler’s periodic interrupt timer available.</p>
+              </div>
+              <div>
+                <h3>Serial console</h3>
+                <p><code>PING</code> checks for a reply. <code>GET MS</code> reads the counter. <code>ECHO</code> returns the supplied text.</p>
+              </div>
+              <div>
+                <h3>Rover control</h3>
+                <p>[Describe the final path from operator input to actuator outputs. Identify the communication link, any response to stale commands, and one design decision.]</p>
+              </div>
+              <div>
+                <h3>Hardware schematic</h3>
+                <p>[If the final build uses external hardware, include the actual signal pins, power rails, and ground connections.]</p>
+              </div>
+            </div>
+            <!--
+              Optional wiring schematic. Uncomment the figure after adding the image.
+              <figure>
+                <img src="schematic.png" alt="Rover wiring schematic with signal pins, power connections, and ground returns.">
+                <figcaption>External hardware connections.</figcaption>
+              </figure>
+            -->
+          </div>
+        </section>
+        <section id="testing">
+          <header>
+            <h2>Check the reply.</h2>
+            <p class="subtitle">Testing</p>
+          </header>
+          <div class="content">
+            <p>Open the terminal at 115200 baud, reset the board, and send <code>GET MS</code> twice, about one second apart.</p>
+            <div class="spread">
+              <div>
+                <p class="kicker">Expected behavior</p>
+                <h3>About 1,000 ms</h3>
+                <p>The second counter reading should increase by approximately one second.</p>
+              </div>
+              <div>
+                <p class="kicker">Observed result</p>
+                <h3>Bench measurements</h3>
+                <p>[Record both readings and their difference.]</p>
+              </div>
+            </div>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Scrollable firmware and rover test record">
+              <table>
+                <caption>Firmware and rover test record</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Check</th>
+                    <th scope="col">Procedure</th>
+                    <th scope="col">Expected behavior</th>
+                    <th scope="col">Observed result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Startup</th>
+                    <td>Reset the board and watch the green LED.</td>
+                    <td>The LED toggles every 500 ms after startup.</td>
+                    <td>[Record observation.]</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Serial connection</th>
+                    <td>Send <code>PING</code>.</td>
+                    <td>The console returns <code>OK PONG</code>.</td>
+                    <td>[Record response.]</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Millisecond counter</th>
+                    <td>Send <code>GET MS</code> twice, approximately one second apart.</td>
+                    <td>The readings differ by approximately 1,000 ms.</td>
+                    <td>[Record both readings and the difference.]</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Command handling</th>
+                    <td>Send <code>ECHO TEST</code>, then send <code>BOGUS</code>.</td>
+                    <td>The console returns <code>OK TEST</code> and <code>ERR unknown_cmd=BOGUS</code>, respectively.</td>
+                    <td>[Record both responses.]</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Driving and fault response, if implemented</th>
+                    <td>[Describe the operator inputs tested and how you simulated a loss of commands.]</td>
+                    <td>[State what motion or safe state you expected and any timing requirement.]</td>
+                    <td>[Record observed motion, stop time, or other measurements.]</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="test-summary">[Summarize which tests passed, what the results establish, and any limitation you observed.]</p>
+          </div>
+        </section>
+        <section id="video">
+          <header>
+            <h2>Watch the rover.</h2>
+            <p class="subtitle">Video</p>
+          </header>
+          <div class="content">
+            <p>The project demonstration video will be added here.</p>
+            <!--
+              Replace the placeholder sentence above with this embed when the video is ready.
+              <div class="video-frame">
+                <iframe src="YOUR_VIDEO_EMBED_URL" title="RoverLink demonstration" loading="lazy" allowfullscreen></iframe>
+              </div>
+            -->
+          </div>
+        </section>
+        <section id="work-distribution">
+          <header>
+            <h2>Behind the build.</h2>
+            <p class="subtitle">Work Distribution</p>
+          </header>
+          <div class="content">
+            <div class="spread">
+              <div>
+                <h3>Donglin Liu</h3>
+                <p>[Describe the components Donglin designed, implemented, or tested.]</p>
+              </div>
+              <div>
+                <h3>Siai Li</h3>
+                <p>[Describe the components Siai designed, implemented, or tested.]</p>
+              </div>
+            </div>
+            <div class="joint">
+              <h3>Joint work</h3>
+              <p>[Explain how you coordinated integration and testing. Describe one difficulty you encountered, how you handled it, and what changed.]</p>
+            </div>
+          </div>
+        </section>
+        <section id="resources">
+          <header>
+            <h2>Sources and documentation.</h2>
+            <p class="subtitle">Resources</p>
+          </header>
+          <div class="content">
+            <ul>
+              <li>Cornell ECE 3140 / CS 3420 course-provided scheduling support files.</li>
+              <li>KL46 clock configuration, pin multiplexing, and UART0 registers. <a href="https://www.nxp.com/products/KL4x">NXP KL46 Sub-Family Reference Manual</a></li>
+              <li>OpenSDA serial connections. <a href="https://www.nxp.com/downloads/en/schematics/FRDM-KL46Z_SCH.pdf">NXP FRDM-KL46Z Board Schematic</a></li>
+              <li>SysTick documentation. <a href="https://documentation-service.arm.com/static/5f04abc8dbdee951c1cdc9f7#page=100">Arm Cortex-M0+ Devices Generic User Guide</a></li>
+              <li>Vendor support files and Cortex-M0+ register definitions. <a href="https://github.com/nxp-mcuxpresso/legacy-mcux-sdk">NXP MCUXpresso SDK</a> and <a href="https://github.com/ARM-software/CMSIS_5">Arm CMSIS</a></li>
+            </ul>
+          </div>
+        </section>
+        <section id="ai-usage">
+          <header>
+            <h2>How we used AI.</h2>
+            <p class="subtitle">AI Usage</p>
+          </header>
+          <div class="content">
+            <p>We used ChatGPT to help structure and draft this website template. [Describe any other generative AI use, including what it was used for and what the team verified, following the course’s instructions for disclosure.]</p>
+          </div>
+        </section>
+      </article>
+    </main>
 
-  <main class="container pb-4">
-    <div class="col-lg-9 col-xl-8 mx-auto">
+    <script>
+      const navigation = document.querySelector('nav');
+      const links = Array.from(navigation.querySelectorAll('a'));
+      const sections = links.map(link => document.getElementById(link.hash.slice(1)));
+      const narrowLayout = window.matchMedia('(max-width: 760px)');
+      let currentLink;
 
-      <section id="introduction" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">Introduction</h2>
+      function updateNavigation() {
+        const marker = Math.min(176, window.innerHeight * 0.28);
+        let index = 0;
+        for (let i = 1; i < sections.length; i++) {
+          if (sections[i].getBoundingClientRect().top > marker) break;
+          index = i;
+        }
 
-        <p>In a drive-by-wire system, electronic commands tell a controller how to operate a vehicle. RoverLink explores this idea on a small rover, with the design goal of bringing the rover to a safe state if valid commands stop arriving.</p>
+        const link = links[index];
+        if (currentLink === link) return;
+        if (currentLink) currentLink.removeAttribute('aria-current');
+        currentLink = link;
+        link.setAttribute('aria-current', 'location');
 
-        <p>We built the rover-side firmware foundation on an NXP FRDM-KL46Z development board. It provides a millisecond timebase, LED status indicators, and a serial console. Building the console during board bring-up showed us how to check communication and timing independently before integrating the rest of the system.</p>
+        if (narrowLayout.matches) {
+          const item = link.getBoundingClientRect();
+          const bar = navigation.getBoundingClientRect();
+          if (item.left < bar.left) navigation.scrollLeft += item.left - bar.left;
+          if (item.right > bar.right) navigation.scrollLeft += item.right - bar.right;
+        }
+      }
 
-        <p class="mb-0">[Summarize what the final rover demonstrated and one specific lesson from integrating or testing it.]</p>
-      </section>
-
-      <section id="system-overview" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">System Overview</h2>
-
-        <p>A laptop terminal sends diagnostic commands over USB to the FRDM-KL46Z board. The board’s OpenSDA interface bridges USB to the target microcontroller’s UART0 port. The firmware reads each command and returns a reply through the same connection.</p>
-
-        <p>The SysTick interrupt maintains the millisecond counter that supports two parts of the firmware. The console reads it when the operator sends <code>GET MS</code>, and the main loop uses it to schedule the green status LED.</p>
-
-        <p class="mb-0">[Describe the final driving path in order, from the operator input through the controller to steering or propulsion. Identify where the system detects stale commands and what it does in response, if those features were implemented.]</p>
-
-        <!--
-        <figure class="figure d-block mt-3 mb-0">
-          <img class="figure-img img-fluid rounded" src="system-diagram.png" alt="Connections between the operator, controller, and rover hardware.">
-          <figcaption class="figure-caption">RoverLink system architecture.</figcaption>
-        </figure>
-        -->
-      </section>
-
-      <section id="video" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">Video</h2>
-        <p class="text-body-secondary mb-0">The demonstration video will be added here.</p>
-
-        <!--
-        <div class="ratio ratio-16x9 mt-3">
-          <iframe src="YOUR_VIDEO_EMBED_URL" title="RoverLink demonstration" loading="lazy" allowfullscreen></iframe>
-        </div>
-        -->
-      </section>
-
-      <section id="system-description" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">System Description</h2>
-
-        <p><strong>Startup and status.</strong> The firmware configures the KL46Z core clock to run at 48 MHz before initializing SysTick and UART0. The red LED stays on if clock initialization fails. Once the firmware enters the main loop, it toggles the green LED every 500 ms as a visible indication that the loop is running.</p>
-
-        <p><strong>Timebase.</strong> SysTick generates one interrupt per millisecond. The firmware uses this counter for elapsed-time measurements and LED timing. Using SysTick keeps that timebase independent of the periodic interrupt timer used by the course scheduler.</p>
-
-        <p><strong>Serial console.</strong> The main loop polls UART0 at 115200 baud with 8 data bits, no parity, and 1 stop bit. <code>PING</code> checks whether the firmware responds, <code>GET MS</code> reads the millisecond counter, and <code>ECHO</code> exercises the command and reply path. These commands let us exercise the firmware from a standard serial terminal.</p>
-
-        <p><strong>Rover control.</strong> [Describe the final input, communication link, and actuator outputs. Explain one design decision, such as why you chose the command format or how you defined the behavior when commands stop arriving.]</p>
-
-        <p class="mb-0"><strong>Hardware schematic.</strong> [If the final build uses additional hardware, include a schematic here with the actual signal pins, power rails, and ground connections.]</p>
-
-        <!--
-        <figure class="figure d-block mt-3 mb-0">
-          <img class="figure-img img-fluid rounded" src="schematic.png" alt="Rover wiring schematic with signal pins and power connections.">
-          <figcaption class="figure-caption">RoverLink external hardware schematic.</figcaption>
-        </figure>
-        -->
-      </section>
-
-      <section id="testing" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">Testing</h2>
-
-        <p>The bench procedure below checks startup, timing, and the serial interface. Connect the board to a laptop through OpenSDA, open the terminal at 115200 baud (8N1), and reset the board.</p>
-
-        <div class="table-responsive">
-          <table class="table table-sm align-middle mb-0">
-            <caption class="caption-top">Firmware and rover test record</caption>
-            <thead>
-              <tr>
-                <th scope="col">Check</th>
-                <th scope="col">Procedure</th>
-                <th scope="col">Expected behavior</th>
-                <th scope="col">Observed result</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Startup</th>
-                <td>Reset the board and watch the green LED.</td>
-                <td>The LED toggles every 500 ms after startup.</td>
-                <td>[Record observation.]</td>
-              </tr>
-              <tr>
-                <th scope="row">Serial connection</th>
-                <td>Send <code>PING</code>.</td>
-                <td>The console returns <code>OK PONG</code>.</td>
-                <td>[Record response.]</td>
-              </tr>
-              <tr>
-                <th scope="row">Millisecond counter</th>
-                <td>Send <code>GET MS</code> twice, approximately one second apart.</td>
-                <td>The readings differ by approximately 1,000 ms.</td>
-                <td>[Record both readings and the difference.]</td>
-              </tr>
-              <tr>
-                <th scope="row">Command handling</th>
-                <td>Send <code>ECHO TEST</code>, then send <code>BOGUS</code>.</td>
-                <td>The console returns <code>OK TEST</code> and <code>ERR unknown_cmd=BOGUS</code>, respectively.</td>
-                <td>[Record both responses.]</td>
-              </tr>
-              <tr>
-                <th scope="row">Driving and fault response, if implemented</th>
-                <td>[Describe the operator inputs tested and how you simulated a loss of commands.]</td>
-                <td>[State what motion or safe state you expected and any timing requirement.]</td>
-                <td>[Record observed motion, stop time, or other measurements.]</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <p class="mt-3 mb-0">[Summarize which tests passed, what the results establish, and any limitation you observed.]</p>
-      </section>
-
-      <section id="resources" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">Resources</h2>
-        <ul class="mb-0">
-          <li>Cornell ECE 3140 / CS 3420 course-provided scheduling support files.</li>
-          <li>KL46 clock configuration, pin multiplexing, and UART0 registers. <a href="https://www.nxp.com/products/KL4x">NXP KL46 Sub-Family Reference Manual</a></li>
-          <li>OpenSDA serial connections. <a href="https://www.nxp.com/downloads/en/schematics/FRDM-KL46Z_SCH.pdf">NXP FRDM-KL46Z Board Schematic</a></li>
-          <li>SysTick documentation. <a href="https://documentation-service.arm.com/static/5f04abc8dbdee951c1cdc9f7#page=100">Arm Cortex-M0+ Devices Generic User Guide</a></li>
-          <li>Vendor support files and Cortex-M0+ register definitions. <a href="https://github.com/nxp-mcuxpresso/legacy-mcux-sdk">NXP MCUXpresso SDK</a> and <a href="https://github.com/ARM-software/CMSIS_5">Arm CMSIS</a></li>
-        </ul>
-        <!-- Add any other libraries, codebases, or component documentation used in the final build. -->
-      </section>
-
-      <section id="work-distribution" class="py-4 border-bottom">
-        <h2 class="h3 mb-3">Work Distribution</h2>
-        <ul class="mb-0">
-          <li><strong>Donglin Liu</strong> — [Describe the components Donglin designed, implemented, or tested.]</li>
-          <li><strong>Siai Li</strong> — [Describe the components Siai designed, implemented, or tested.]</li>
-          <li><strong>Joint work</strong> — [Explain how you coordinated integration and testing. Describe one difficulty you encountered, how you handled it, and what changed.]</li>
-        </ul>
-      </section>
-
-      <section id="ai-usage" class="py-4">
-        <h2 class="h3 mb-3">AI Usage</h2>
-        <p class="mb-0">We used ChatGPT to help structure and draft this website template. [Describe any other generative AI use, including what it was used for and what the team verified, following the course’s instructions for disclosure.]</p>
-      </section>
-
-    </div>
-  </main>
-</body>
+      window.addEventListener('scroll', updateNavigation, { passive: true });
+      window.addEventListener('resize', updateNavigation);
+      window.addEventListener('pageshow', updateNavigation);
+      updateNavigation();
+    </script>
+  </body>
 </html>
+
