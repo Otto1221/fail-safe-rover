@@ -89,6 +89,11 @@ class RoverLink:
         """GUI tools: call every frame (see ui_timeout)."""
         self._ui_touch = time.monotonic()
 
+    def inj_hang(self) -> None:
+        """Test only: the rover's code hangs on purpose. Its watchdog should reset
+        it ~0.25 s later, and it comes back in LATCHED_FAULT with F05."""
+        self.send(P.ID_INJ_HANG)
+
     def request_faults(self) -> None:
         """Ask for the fault log; the answer lands in self.faults."""
         self.send(P.ID_FAULT_REQ)

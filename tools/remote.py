@@ -11,6 +11,8 @@ Keys (click the window first so it has keyboard focus):
     C            clear the e-stop / latched fault (then press A again).
     H            pause / resume the heartbeat (simulates link loss -> SAFE_STOP).
     F            read the rover's fault log (newest first).
+    W            watchdog test: the rover's code hangs on purpose; its watchdog
+                 resets it and it comes back latched with F05 (then C, then A).
     - / =        slower / faster.
     Q or Esc     quit (the rover stops on its own when the heartbeat ends).
 
@@ -86,6 +88,10 @@ class Remote:
         elif k == pygame.K_f:
             self.link.request_faults()
             self.message = "Fault log requested."
+        elif k == pygame.K_w:
+            self.arm = False
+            self.link.inj_hang()
+            self.message = "Watchdog test: rover hangs, should reset and latch F05. Then C, then A."
         elif k in (pygame.K_MINUS, pygame.K_KP_MINUS):
             self.level = max(0, self.level - 1)
         elif k in (pygame.K_EQUALS, pygame.K_PLUS, pygame.K_KP_PLUS):

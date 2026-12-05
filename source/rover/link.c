@@ -130,8 +130,16 @@ static void handle_frame(const frame_t *f, uint32_t now)
         break;
     }
 
+    case ID_INJ_HANG:                    /* test only: hang this task so the watchdog must act */
+        while (1) {
+            /* Interrupts stay on, so SysTick and UART keep running, but the main
+             * loop never comes back: no task checks in, the COP isn't serviced,
+             * and it resets the chip ~256 ms later. Until then TPM1 keeps sending
+             * the last pulses (the wheels keep their last speed). */
+        }
+
     default:
-        break;                           /* other IDs are handled from later steps on */
+        break;
     }
 }
 

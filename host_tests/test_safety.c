@@ -97,7 +97,7 @@ static void reset_all(void)
     now_ms = 1000u;
     (void)fault_init();
     fault_clear();
-    safety_init(now_ms);
+    safety_init(now_ms, false);
 }
 
 /* Fresh rover with the laptop connected, ARM off, then armed and DRIVING. */
@@ -295,6 +295,27 @@ int main(void)
     CHECK(safety_state() == STATE_LATCHED_FAULT && safety_active_fault() == FAULT_F09_ESTOP,
           "ESTOP mid-turn -> LATCHED_FAULT F09");
     CHECK(!safety_output(&sp, &st), "LATCHED: no drive output");
+
+    /* Watchdog-reset boot: LATCHED_FAULT F05 at the first step, even with a
+     * healthy link and ARM held; it stays there until CLEAR_FAULT. */
+    reset_all();
+    fault_log(FAULT_F01_HB_TIMEOUT, 500u);   /* an entry from before the reset */
+    safety_init(now_ms, true);
+    run(5, false, 0, 0, 0);
+    CHECK(safety_state() == STATE_LATCHED_FAULT && safety_active_fault() == FAULT_F05_WATCHDOG_RESET,
+          "watchdog reset boot -> LATCHED_FAULT F05");
+    n = fault_recent(codes, 4);
+    CHECK(n == 2 && codes[0] == FAULT_F05_WATCHDOG_RESET && codes[1] == FAULT_F01_HB_TIMEOUT,
+          "F05 logged on top of the entries from before the reset");
+    run(500, true, 0, 0, CMD_FLAG_ARM);
+    CHECK(safety_state() == STATE_LATCHED_FAULT && !safety_output(&sp, &st),
+          "after a watchdog reset, ARM does not drive");
+    run(100, true, 0, 0, 0);
+    CHECK(safety_state() == STATE_LATCHED_FAULT, "heartbeat alone does not clear F05");
+    run(50, true, 0, 0, CMD_FLAG_CLEAR_FAULT);
+    CHECK(safety_state() == STATE_DISARMED, "CLEAR_FAULT -> DISARMED");
+    run(100, true, 0, 0, CMD_FLAG_ARM);
+    CHECK(safety_state() == STATE_DRIVING, "then a fresh ARM drives");
 
     /* No reading never starts a turn. */
     to_driving();

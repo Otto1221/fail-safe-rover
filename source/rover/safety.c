@@ -21,6 +21,7 @@ static bool     hb_was_valid;     /* heartbeat state at the previous step */
 static bool     healthy_run;      /* SAFE_STOP: link healthy since healthy_since */
 static uint32_t healthy_since;
 static uint32_t turn_start_ms;    /* OBSTACLE_TURN: when the spin started */
+static bool     boot_wdog;        /* this boot follows a watchdog reset */
 
 static uint16_t crc_hist[CRC_SLOTS];   /* link_crc_errors() sampled every 100 ms */
 static uint8_t  crc_slot;              /* oldest sample = next one to overwrite */
@@ -104,12 +105,13 @@ static void log_link_faults(uint32_t now)
     }
 }
 
-void safety_init(uint32_t now_ms)
+void safety_init(uint32_t now_ms, bool watchdog_reset)
 {
     uart0_stats_t st;
     uart0_get_stats(&st);
 
     state = STATE_BOOT;
+    boot_wdog = watchdog_reset;
     active_fault = FAULT_NONE;
     drive_cmd.speed = 0;
     drive_cmd.steer = 0;
@@ -154,7 +156,11 @@ void safety_step(uint32_t now)
     log_link_faults(now);
 
     if (state == STATE_BOOT) {
-        enter_disarmed();                     /* step 5: watchdog-reset boot goes to LATCHED_FAULT */
+        if (boot_wdog) {
+            enter_latched(FAULT_F05_WATCHDOG_RESET, now);   /* the code hung last time: stay stopped */
+        } else {
+            enter_disarmed();
+        }
     }
 
     /* Highest priority first. */

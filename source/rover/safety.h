@@ -34,7 +34,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-void safety_init(uint32_t now_ms);
+/* watchdog_reset: the last reset was the COP watchdog (RCM_SRS0 WDOG). Then the
+ * first step logs F05 and enters LATCHED_FAULT instead of DISARMED. */
+void safety_init(uint32_t now_ms, bool watchdog_reset);
 
 /* Run every SAFETY_PERIOD_MS. */
 void safety_step(uint32_t now_ms);
