@@ -16,6 +16,7 @@
         <h1 class="display-4 fw-semibold mb-2">RoverLink</h1>
         <p class="lead mb-2">An Embedded Drive-by-Wire Rover Prototype</p>
         <p class="text-body-secondary mb-4">Donglin Liu and Siai Li</p>
+
         <nav aria-label="Project sections">
           <ul class="nav nav-underline row-gap-0" role="list">
             <li class="nav-item"><a class="nav-link" href="#introduction">Introduction</a></li>
@@ -34,18 +35,26 @@
 
   <main class="container pb-4">
     <div class="col-lg-9 col-xl-8 mx-auto">
+
       <section id="introduction" class="py-4 border-bottom">
         <h2 class="h3 mb-3">Introduction</h2>
+
         <p>In a drive-by-wire system, electronic commands tell a controller how to operate a vehicle. RoverLink explores this idea on a small rover, with the design goal of bringing the rover to a safe state if valid commands stop arriving.</p>
-        <p class="mb-0">We built the rover-side firmware foundation on an NXP FRDM-KL46Z development board. It provides a millisecond timebase, LED status indicators, and a serial console. Building the console during board bring-up showed us how to check communication and timing independently before integrating the rest of the system.</p>
-        <!-- Add the final driving demonstration and a lesson from system integration here. -->
+
+        <p>We built the rover-side firmware foundation on an NXP FRDM-KL46Z development board. It provides a millisecond timebase, LED status indicators, and a serial console. Building the console during board bring-up showed us how to check communication and timing independently before integrating the rest of the system.</p>
+
+        <p class="mb-0">[Summarize what the final rover demonstrated and one specific lesson from integrating or testing it.]</p>
       </section>
 
       <section id="system-overview" class="py-4 border-bottom">
         <h2 class="h3 mb-3">System Overview</h2>
+
         <p>A laptop terminal sends diagnostic commands over USB to the FRDM-KL46Z board. The board’s OpenSDA interface bridges USB to the target microcontroller’s UART0 port. The firmware reads each command and returns a reply through the same connection.</p>
-        <p class="mb-0">The SysTick interrupt maintains the millisecond counter that supports two parts of the firmware. The console reads it when the operator sends <code>GET MS</code>, and the main loop uses it to schedule the green status LED.</p>
-        <!-- Describe the final driving path, including operator input, control board, actuator outputs, and any implemented fault response. -->
+
+        <p>The SysTick interrupt maintains the millisecond counter that supports two parts of the firmware. The console reads it when the operator sends <code>GET MS</code>, and the main loop uses it to schedule the green status LED.</p>
+
+        <p class="mb-0">[Describe the final driving path in order, from the operator input through the controller to steering or propulsion. Identify where the system detects stale commands and what it does in response, if those features were implemented.]</p>
+
         <!--
         <figure class="figure d-block mt-3 mb-0">
           <img class="figure-img img-fluid rounded" src="system-diagram.png" alt="Connections between the operator, controller, and rover hardware.">
@@ -57,6 +66,7 @@
       <section id="video" class="py-4 border-bottom">
         <h2 class="h3 mb-3">Video</h2>
         <p class="text-body-secondary mb-0">The demonstration video will be added here.</p>
+
         <!--
         <div class="ratio ratio-16x9 mt-3">
           <iframe src="YOUR_VIDEO_EMBED_URL" title="RoverLink demonstration" loading="lazy" allowfullscreen></iframe>
@@ -67,16 +77,16 @@
       <section id="system-description" class="py-4 border-bottom">
         <h2 class="h3 mb-3">System Description</h2>
 
-        <h3 class="h5">Startup and status</h3>
-        <p>The firmware configures the core clock to run at 48 MHz before initializing SysTick and UART0. If clock initialization fails, the red LED stays on. After startup, the main loop toggles the green LED every 500 ms so the operator can see that the firmware is running.</p>
+        <p><strong>Startup and status.</strong> The firmware configures the KL46Z core clock to run at 48 MHz before initializing SysTick and UART0. The red LED stays on if clock initialization fails. Once the firmware enters the main loop, it toggles the green LED every 500 ms as a visible indication that the loop is running.</p>
 
-        <h3 class="h5">Millisecond timebase</h3>
-        <p>SysTick uses the core clock and generates one interrupt per millisecond. Its interrupt handler increments a counter, which the main loop reads to measure elapsed time. Using SysTick leaves the periodic interrupt timer available to the course scheduler.</p>
+        <p><strong>Timebase.</strong> SysTick generates one interrupt per millisecond. The firmware uses this counter for elapsed-time measurements and LED timing. Using SysTick keeps that timebase independent of the periodic interrupt timer used by the course scheduler.</p>
 
-        <h3 class="h5">Serial console</h3>
-        <p class="mb-0">The main loop polls UART0 at 115200 baud with 8 data bits, no parity, and 1 stop bit. <code>PING</code> checks whether the firmware responds, <code>GET MS</code> reads the millisecond counter, and <code>ECHO</code> checks the command and reply path. These commands make it possible to check the firmware from a standard terminal during board bring-up.</p>
+        <p><strong>Serial console.</strong> The main loop polls UART0 at 115200 baud with 8 data bits, no parity, and 1 stop bit. <code>PING</code> checks whether the firmware responds, <code>GET MS</code> reads the millisecond counter, and <code>ECHO</code> exercises the command and reply path. These commands let us exercise the firmware from a standard serial terminal.</p>
 
-        <!-- Add the final control and fault-handling design here. If the build uses external hardware, include the actual wiring schematic. -->
+        <p><strong>Rover control.</strong> [Describe the final input, communication link, and actuator outputs. Explain one design decision, such as why you chose the command format or how you defined the behavior when commands stop arriving.]</p>
+
+        <p class="mb-0"><strong>Hardware schematic.</strong> [If the final build uses additional hardware, include a schematic here with the actual signal pins, power rails, and ground connections.]</p>
+
         <!--
         <figure class="figure d-block mt-3 mb-0">
           <img class="figure-img img-fluid rounded" src="schematic.png" alt="Rover wiring schematic with signal pins and power connections.">
@@ -87,15 +97,18 @@
 
       <section id="testing" class="py-4 border-bottom">
         <h2 class="h3 mb-3">Testing</h2>
+
         <p>The bench procedure below checks startup, timing, and the serial interface. Connect the board to a laptop through OpenSDA, open the terminal at 115200 baud (8N1), and reset the board.</p>
+
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
-            <caption class="caption-top">Expected behavior for firmware bench checks</caption>
+            <caption class="caption-top">Firmware and rover test record</caption>
             <thead>
               <tr>
                 <th scope="col">Check</th>
                 <th scope="col">Procedure</th>
                 <th scope="col">Expected behavior</th>
+                <th scope="col">Observed result</th>
               </tr>
             </thead>
             <tbody>
@@ -103,26 +116,37 @@
                 <th scope="row">Startup</th>
                 <td>Reset the board and watch the green LED.</td>
                 <td>The LED toggles every 500 ms after startup.</td>
+                <td>[Record observation.]</td>
               </tr>
               <tr>
                 <th scope="row">Serial connection</th>
                 <td>Send <code>PING</code>.</td>
                 <td>The console returns <code>OK PONG</code>.</td>
+                <td>[Record response.]</td>
               </tr>
               <tr>
                 <th scope="row">Millisecond counter</th>
                 <td>Send <code>GET MS</code> twice, approximately one second apart.</td>
                 <td>The readings differ by approximately 1,000 ms.</td>
+                <td>[Record both readings and the difference.]</td>
               </tr>
               <tr>
                 <th scope="row">Command handling</th>
                 <td>Send <code>ECHO TEST</code>, then send <code>BOGUS</code>.</td>
                 <td>The console returns <code>OK TEST</code> and <code>ERR unknown_cmd=BOGUS</code>, respectively.</td>
+                <td>[Record both responses.]</td>
+              </tr>
+              <tr>
+                <th scope="row">Driving and fault response, if implemented</th>
+                <td>[Describe the operator inputs tested and how you simulated a loss of commands.]</td>
+                <td>[State what motion or safe state you expected and any timing requirement.]</td>
+                <td>[Record observed motion, stop time, or other measurements.]</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <!-- Add measured results and describe any driving and fault-response tests performed with the assembled rover. -->
+
+        <p class="mt-3 mb-0">[Summarize which tests passed, what the results establish, and any limitation you observed.]</p>
       </section>
 
       <section id="resources" class="py-4 border-bottom">
@@ -139,15 +163,18 @@
 
       <section id="work-distribution" class="py-4 border-bottom">
         <h2 class="h3 mb-3">Work Distribution</h2>
-        <p class="mb-0">RoverLink is a joint project by Donglin Liu and Siai Li. Individual contributions and integration notes will be added here.</p>
-        <!-- Record each team member's contributions, how you coordinated integration and testing, and how you resolved any difficulties. -->
+        <ul class="mb-0">
+          <li><strong>Donglin Liu</strong> — [Describe the components Donglin designed, implemented, or tested.]</li>
+          <li><strong>Siai Li</strong> — [Describe the components Siai designed, implemented, or tested.]</li>
+          <li><strong>Joint work</strong> — [Explain how you coordinated integration and testing. Describe one difficulty you encountered, how you handled it, and what changed.]</li>
+        </ul>
       </section>
 
       <section id="ai-usage" class="py-4">
         <h2 class="h3 mb-3">AI Usage</h2>
-        <p class="mb-0">We used ChatGPT to help structure and draft this project website.</p>
-        <!-- Disclose any additional GenAI use according to the course instructions. -->
+        <p class="mb-0">We used ChatGPT to help structure and draft this website template. [Describe any other generative AI use, including what it was used for and what the team verified, following the course’s instructions for disclosure.]</p>
       </section>
+
     </div>
   </main>
 </body>
