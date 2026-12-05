@@ -75,6 +75,36 @@ Find these on my laptop and **copy** them into `common/sched/` (never move or ed
 | Laptop link | mini-USB marked "SDA" | PTA1/PTA2 | UART0 via OpenSDA |
 The course's green "ECE3140" LED shield sits on J3. Either take 5V/GND from its 5V/GND holes, or remove it while building.
 
+### Full wiring (as built; also use this for the website block diagram)
+Header numbering: hold the board LCD-up, USB-down. Even pins are the outer column (board edge) of each header; pin 1 is the square pad.
+```
+ SERVO 4xAA PACK (~6 V)
+   red  ──────────────► breadboard + rail
+   black ─────────────► breadboard − rail
+
+ LEFT SERVO (3-pin plug)            RIGHT SERVO (3-pin plug)
+   red   ─► + rail                    red   ─► + rail
+   black ─► − rail                    black ─► − rail
+   white ─► J1 pin 8  (PTA12)         white ─► J2 pin 2  (PTA13)
+   orange (1-pin) ─► NOT CONNECTED    orange (1-pin) ─► NOT CONNECTED
+
+ ULTRASONIC SENSOR
+   VCC  ─► J3 pin 10 (P5V_USB, 5 V from USB)
+   GND  ─► − rail
+   Trig ─► J4 pin 8  (PTB3)
+   Echo ─► [1 kΩ] ─► node X ─► [2 kΩ] ─► − rail
+                     node X ─► J4 pin 6 (PTB2)      (5 V × 2/3 ≈ 3.3 V)
+
+ FRDM-KL46Z
+   GND  J2 pin 14 (or J3 pin 12/14) ─► − rail      (common ground: REQUIRED)
+   mini-USB "SDA" ─► laptop (power + UART0 link)
+```
+Rules:
+- Servo + rail (6 V) never touches any board pin. Servo power comes only from the 4×AA pack.
+- Nothing above 3.3 V on any KL46Z I/O pin (that's why Echo has the divider).
+- Do not use J3 pin 16 (P5-9V_VIN) for anything in this build.
+- Turn the servo pack off while flashing, until code that holds the servos at neutral is running.
+
 FRDM-KL46Z facts to verify against the schematic:
 - UART0 = OpenSDA USB serial (PTA1 RX, PTA2 TX). This is our link to the laptop.
 - LEDs: green PTD5, red PTE29 (active low). Buttons: SW1 PTC3, SW3 PTC12.
