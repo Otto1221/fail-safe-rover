@@ -15,6 +15,7 @@ import serial  # pyserial
 import protocol as P
 
 CMD_PERIOD_S = 0.02  # 50 Hz heartbeat
+RECONNECT_S = 0.5    # USB unplugged: try to reopen the port this often
 
 
 def find_port() -> str:
@@ -28,7 +29,13 @@ class RoverLink:
     def __init__(self, port: Optional[str] = None, baud: int = 115200,
                  ui_timeout: Optional[float] = None):
         self.port = port or find_port()
+        self.baud = baud
         self.ser = serial.Serial(self.port, baud, timeout=0.01)
+        # USB cable pulled: the port disappears. Both threads keep running; the
+        # sender reopens the same port every RECONNECT_S until it is back.
+        self.connected = True
+        self.reconnects = 0
+        self._next_try = 0.0
         self.parser = P.Parser()
         self._lock = threading.Lock()
         self._seq = 0
@@ -61,8 +68,43 @@ class RoverLink:
     # ---- sending ----------------------------------------------------------
     def send(self, frame_id: int, data: bytes = b"") -> None:
         with self._lock:
-            self.ser.write(P.encode(frame_id, self._seq, data))
-            self._seq = (self._seq + 1) & 0xFF
+            if self._write(P.encode(frame_id, self._seq, data)):
+                self._seq = (self._seq + 1) & 0xFF
+
+    def _write(self, raw: bytes) -> bool:
+        """Write while holding self._lock. False if the port is gone."""
+        if not self.connected:
+            return False
+        try:
+            self.ser.write(raw)
+            return True
+        except (serial.SerialException, OSError):
+            self._drop()
+            return False
+
+    def _drop(self) -> None:
+        """The USB device went away (cable pulled). Call with self._lock held."""
+        self.connected = False
+        try:
+            self.ser.close()
+        except (serial.SerialException, OSError):
+            pass
+        self._next_try = time.monotonic() + RECONNECT_S
+
+    def _reconnect(self) -> None:
+        """Sender thread, while unplugged: reopen the same port every RECONNECT_S."""
+        with self._lock:
+            if self.connected or time.monotonic() < self._next_try:
+                return
+            self._next_try = time.monotonic() + RECONNECT_S
+            try:
+                ser = serial.Serial(self.port, self.baud, timeout=0.01)
+            except (serial.SerialException, OSError):
+                return
+            self.ser = ser
+            self.parser = P.Parser()
+            self.connected = True
+            self.reconnects += 1
 
     def set_cmd(self, speed: int, steer: int, flags: Optional[int] = None) -> None:
         self.speed, self.steer = int(speed), int(steer)
@@ -83,7 +125,7 @@ class RoverLink:
         with self._lock:
             raw = bytearray(P.encode(P.ID_CMD, self._seq, P.cmd_payload(sp, st, fl)))
             raw[-1] ^= 0x01
-            self.ser.write(bytes(raw))
+            self._write(bytes(raw))
 
     def skip_seq(self, n: int) -> None:
         """Test only: jump the SEQ counter (the rover should count one sequence error)."""
@@ -107,7 +149,9 @@ class RoverLink:
         next_t = time.monotonic()
         while not self._stop.is_set():
             ui_ok = self.ui_timeout is None or time.monotonic() - self._ui_touch < self.ui_timeout
-            if self.heartbeat and ui_ok:
+            if not self.connected:
+                self._reconnect()
+            elif self.heartbeat and ui_ok:
                 self.send(P.ID_CMD, P.cmd_payload(self.speed, self.steer, self.flags))
             next_t += CMD_PERIOD_S
             delay = next_t - time.monotonic()
@@ -118,10 +162,17 @@ class RoverLink:
     # ---- receiving --------------------------------------------------------
     def _rx_loop(self) -> None:
         while not self._stop.is_set():
+            if not self.connected:
+                self._stop.wait(0.05)          # the sender thread reconnects
+                continue
+            ser = self.ser
             try:
-                data = self.ser.read(256)
-            except serial.SerialException:
-                break
+                data = ser.read(256)
+            except Exception:                  # unplugged (or closed under us): any error here
+                with self._lock:
+                    if self.ser is ser and self.connected:
+                        self._drop()
+                continue
             for f in self.parser.feed(data):
                 if f.id == P.ID_STATUS:
                     self.status = P.decode_status(f.data)
@@ -149,4 +200,7 @@ class RoverLink:
         self._stop.set()
         self._tx.join(timeout=1)
         self._rx.join(timeout=1)
-        self.ser.close()
+        try:
+            self.ser.close()
+        except (serial.SerialException, OSError):
+            pass
