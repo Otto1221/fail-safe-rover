@@ -5,6 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RoverLink | An Embedded Drive-by-Wire Rover Prototype</title>
     <style>
+      @font-face {
+      font-family: "Calibre";
+      src: url("fonts/Calibre-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Calibre";
+      src: url("fonts/Calibre-Semibold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
       :root {
         --paper: #fafaf7;
         --pane: #eaf0f4;
@@ -29,7 +42,10 @@
         margin: 0;
         background: var(--paper);
         color: var(--ink);
-        font: 400 var(--body)/1.55 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        body,
+         body * {
+           font-family: "Calibre", Arial, sans-serif;
+         }
       }
 
       h1,h2,h3,p,ol,ul {
