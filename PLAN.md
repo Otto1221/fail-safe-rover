@@ -33,7 +33,7 @@ No formal rubric published. If one appears on Canvas/Ed, add it here and re-chec
 | 3+ weeks / 2-3 labs of work | Yes |
 | Code in team COE/CIS GitHub repo | This repo |
 | Website from the repo | `docs/index.md` via GitHub Pages: design, block diagram, results table, video, changes list |
-| Video | Sun morning. Must show: USB cable pulled -> rover stops; obstacle turn-around; watchdog reset recovery |
+| Video (official spec, Dec 5) | **3 to 5 minutes.** Must contain: title and names of all team members; brief introduction and system overview; functionality (show that it works); brief discussion of the implementation (show *how* it works, including tricky details). Post as an unlisted YouTube video, embed it on the website, keep it watchable until June. Our demos: link loss (H) -> rover stops; obstacle turn-around; watchdog reset recovery; bad CRC / SEQ gap |
 
 ### Changes from our submitted proposal (put these on the website)
 - **One board, laptop as the remote**, instead of two KL46Z boards on a bus. Reduces integration risk given our timeline. The board still enforces every safety rule; the laptop only sends speed and steer.
