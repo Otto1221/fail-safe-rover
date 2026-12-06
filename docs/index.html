@@ -469,46 +469,57 @@
           </div>
         </section>
         <section id="system-description">
-          <header>
-            <h2>Bring up the board.</h2>
-            <p class="subtitle">System Description</p>
-          </header>
+        <header>
+          <h2>From command to motion.</h2>
+          <p class="subtitle">System Description</p>
+        </header>
             <figure>
                 <img src="block diagram.png" alt="block diagram">
                 <figcaption>System Block Diagram.</figcaption>
             </figure>
-          <div class="content">
-            <p>At startup, the firmware sets the core clock to 48 MHz before initializing SysTick and UART0.</p>
-            <div class="rows">
-              <div>
-                <h3>Startup and status</h3>
-                <p>The red LED stays on if clock initialization fails. In the main loop, the green LED toggles every 500 ms.</p>
-              </div>
-              <div>
-                <h3>Timebase</h3>
-                <p>SysTick generates an interrupt every millisecond. The firmware uses the counter to measure elapsed time. This leaves the course scheduler’s periodic interrupt timer available.</p>
-              </div>
-              <div>
-                <h3>Serial console</h3>
-                <p><code>PING</code> checks for a reply. <code>GET MS</code> reads the counter. <code>ECHO</code> returns the supplied text.</p>
-              </div>
-              <div>
-                <h3>Rover control</h3>
-                <p>[Describe the final path from operator input to actuator outputs. Identify the communication link, any response to stale commands, and one design decision.]</p>
-              </div>
-              <div>
-                <h3>Hardware schematic</h3>
-                <p>[If the final build uses external hardware, include the actual signal pins, power rails, and ground connections.]</p>
-              </div>
+        <div class="content">
+          <p>The laptop tells the rover how fast to move and where to steer. The KL46Z decides whether to apply that command, turn away from an obstacle, or return both wheel servos to neutral.</p>
+
+          <div class="rows">
+            <div>
+              <h3>Command and feedback</h3>
+              <p>The operator uses the arrow keys on the laptop. The remote sends a binary <code>CMD</code> frame at 50 Hz through the OpenSDA USB-to-serial bridge to UART0 at 115200 baud. Each command carries speed, steering, and control flags. The rover checks the frame’s CRC before accepting it. Every 100 ms, it sends back its state, active fault, obstacle distance, and communication error counts in a <code>STATUS</code> frame.</p>
             </div>
-            <!--
-              Optional wiring schematic. Uncomment the figure after adding the image.
-              <figure>
-                <img src="schematic.png" alt="Rover wiring schematic with signal pins, power connections, and ground returns.">
-                <figcaption>External hardware connections.</figcaption>
-              </figure>
-            -->
+
+            <div>
+              <h3>Startup and arming</h3>
+              <p>On a normal boot, the 48 MHz controller starts both servo outputs at neutral and enters <code>DISARMED</code>. To enter <code>DRIVING</code>, the operator releases the arrow keys and presses A. The firmware requires a fresh command, a new arm request, and speed and steering inputs close to zero. This prevents a held drive command from moving the rover as soon as it is armed.</p>
+            </div>
+      
+            <div>
+              <h3>Wheel control</h3>
+              <p>Every 20 ms, the controller computes the left-wheel command as <code>speed + steer</code> and the right-wheel command as <code>speed − steer</code>. It limits each result to the supported range and accounts for the opposite mounting directions of the two servos. Timer TPM1 generates a 50 Hz PWM signal for each wheel. Each servo has its own adjustable neutral pulse width, initially 1500 µs.</p>
+            </div>
+
+            <div>
+              <h3>Obstacle response</h3>
+              <p>The controller triggers the ultrasonic sensor on PTB3 about every 50 ms. Timer TPM2 measures the echo pulse on PTB2 to estimate distance. If the rover is commanded forward and a valid reading falls below 10 cm, it logs F04 and enters <code>OBSTACLE_TURN</code>. It commands a spin in place for 3 seconds, then resumes the latest drive command if it is still armed. The turn is timed, so its actual angle depends on wheel speed and the surface.</p>
+            </div>
+      
+            <div>
+              <h3>Link loss and recovery</h3>
+              <p>The firmware checks safety conditions every 5 ms. A 100 ms gap after the last valid command triggers <code>SAFE_STOP</code> with F01. More than five CRC errors in about one second trigger the same stop with F02. In both cases, the controller commands neutral pulses on both wheels. After 500 ms of healthy communication, it returns to <code>DISARMED</code> and requires the operator to arm it again.</p>
+            </div>
+
+            <div>
+              <h3>Emergency stop and watchdog</h3>
+              <p>Pressing the space bar sends an emergency-stop request and latches fault F09. A firmware hang follows a separate path: the hardware watchdog resets the board if the monitored tasks stop checking in. After a watchdog reset, the rover boots into <code>LATCHED_FAULT</code> with F05. In either case, an arm request alone cannot restart the wheels. The operator must clear the fault with the emergency stop released, then arm again.</p>
+            </div>
           </div>
+
+          <!-- Replace this comment with the figure below once schematic.png is available.
+          <figure>
+           <img src="schematic.png" alt="Rover wiring diagram showing servo signals, ultrasonic trigger and echo, power rails, and ground connections.">
+            <figcaption>Rover wiring and power connections.</figcaption>
+          </figure>
+          -->
+        </div>
+      </section>
         </section>
             <section id="testing">
           <header>
