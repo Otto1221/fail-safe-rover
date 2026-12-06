@@ -511,13 +511,22 @@
               <p>Pressing the space bar sends an emergency-stop request and latches fault F09. A firmware hang follows a separate path: the hardware watchdog resets the board if the monitored tasks stop checking in. After a watchdog reset, the rover boots into <code>LATCHED_FAULT</code> with F05. In either case, an arm request alone cannot restart the wheels. The operator must clear the fault with the emergency stop released, then arm again.</p>
             </div>
           </div>
-
-          <!-- Replace this comment with the figure below once schematic.png is available.
           <figure>
-           <img src="schematic.png" alt="Rover wiring diagram showing servo signals, ultrasonic trigger and echo, power rails, and ground connections.">
-            <figcaption>Rover wiring and power connections.</figcaption>
+            <object
+              data="schematic.pdf"
+              type="application/pdf"
+              aria-label="RoverLink wiring schematic"
+              style="display: block; width: 100%; height: 65vh; border: 0;">
+              <p>Open the PDF below to view the wiring schematic.</p>
+            </object>
+          
+            <figcaption>
+              RoverLink wiring schematic ·
+              <a href="schematic.pdf" target="_blank" rel="noopener">
+                Open full-size PDF
+              </a>
+            </figcaption>
           </figure>
-          -->
         </div>
       </section>
         </section>
