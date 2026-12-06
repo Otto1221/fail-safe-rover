@@ -420,11 +420,25 @@
             <p class="subtitle">Donglin Liu; Siai Li</p>
           </header>
           <div class="content">
-            <p class="lead">An embedded drive-by-wire rover prototype.</p>
-            <p>RoverLink explores a simple question. How should a rover respond when valid commands stop arriving?</p>
-            <p>Our rover-side firmware runs on an NXP FRDM-KL46Z board. We use its status LEDs, millisecond counter, and serial console to check the board during bring-up.</p>
-            <p>[Summarize what the final rover demonstrated and one specific lesson from integrating or testing it.]</p><br><br>
-            <div class="photo-row">
+            <div class="content">
+             <p class="lead">A drive-by-wire rover that stops when it loses contact with its operator.</p>
+             <p>
+               We originally planned to connect two boards over CAN. In the final build,
+               a laptop sends speed and steering commands over USB to one NXP FRDM-KL46Z
+               board. The rover uses those commands as a heartbeat. In all 20 link-loss
+               trials, it returned both servo outputs to neutral. Board timing data put
+               the neutral pulse 20–24 ms after the 100 ms heartbeat deadline.
+             </p>
+          
+             <p>
+               During demo prep, we restored the connection and pressed A to re-arm the
+               rover. It stayed disarmed. The board was waiting for ARM to go from off
+               to on, but the laptop had never sent the off state. That taught us to
+               test the full recovery sequence, right down to the keys the operator
+               presses after a fault.
+             </p>
+          
+             <div class="photo-row">
                 <img src="front.jpg" alt="front photo">
                 <img src="side.jpg" alt="side photo">
             </div>
