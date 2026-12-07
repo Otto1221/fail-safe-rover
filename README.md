@@ -2,6 +2,8 @@
 
 ECE 3140 final project, Fall 2026. Donglin Liu (dl2358) and Siai Li (sl3635).
 
+[Project website](https://pages.github.coecis.cornell.edu/sl3635/3140-final-project/) · [Video demonstration](https://www.youtube.com/watch?v=s10Qe0E6vfw)
+
 In a drive-by-wire vehicle nothing mechanical connects the controls to the wheels. Every command is data, so the vehicle has to cope when that data stops arriving, arrives corrupted, or the computer handling it freezes. This rover is a small version of that problem. A laptop is the joystick, an NXP FRDM-KL46Z drives two wheel servos and reads an ultrasonic sensor, and the board stops the rover on its own whenever something goes wrong. The laptop never makes a safety decision.
 
 ![The rover, labelled](docs/system.png)
@@ -51,7 +53,7 @@ A single corrupted frame is counted and dropped, even if it claims to be an E-ST
 
 ## Results
 
-From `tests/results.md`, run on the board over USB serial. Times are measured by the rover itself.
+The [saved board run](tests/results.md) records five automated passes and one skipped manual test. The firmware estimates neutral PWM timing from its timer counter. The serial-gap and watchdog-silence measurements use the laptop clock.
 
 | Test | Result |
 |---|---|
@@ -60,7 +62,7 @@ From `tests/results.md`, run on the board over USB serial. Times are measured by
 | Bad CRC | 10 corrupted E-STOP frames counted and ignored; 10 in 0.1 s while driving → SAFE_STOP, F02 |
 | Sequence gap | counted once, F03 logged, no stop |
 | Watchdog | 3 of 3 hangs reset the chip and came back in LATCHED_FAULT with F05; ARM ignored until CLEAR |
-| Obstacle turn | checked by hand (it needs a hand in front of the sensor); run with `--manual` |
+| Obstacle turn | shown separately in the [manual demonstration at 1:21](https://www.youtube.com/watch?v=s10Qe0E6vfw&t=81s). Run with `--manual` to capture a new board result |
 
 ## Hardware
 
@@ -91,11 +93,11 @@ Wiring rules we stuck to:
 
 ## Building and flashing
 
-The firmware is register-level C with no vendor drivers. It builds as the MCUXpresso project `kl46_rover` (MCUXpresso IDE 25.6): import this folder as an existing project and build the Debug configuration.
+The firmware is register-level C with no vendor drivers. It builds as the MCUXpresso project `kl46_rover` (MCUXpresso IDE 25.6): install the FRDM-KL46Z SDK (tested with 2.4.1), import the repository root as an existing project, and build the Debug configuration. The output is `Debug/kl46_rover.axf`.
 
 The project defines `DISABLE_WDOG=0`. Without it, NXP's `SystemInit` writes 0 to `SIM->COPC` to switch the watchdog off, and since that register can only be written once per reset, our own watchdog setup would be silently ignored. Keep that define if you ever recreate the project.
 
-To flash over OpenSDA (P&E firmware) without opening the debugger:
+Use MCUXpresso’s P&E OpenSDA debug/flash configuration, or use the helper below on macOS with the IDE at `/Applications/MCUXpressoIDE_25.6.136`:
 
 ```sh
 tools/flash.sh                 # programs Debug/kl46_rover.axf and starts it
@@ -166,7 +168,7 @@ Options: `--port /dev/cu.usbmodem...`, `--loss-runs N` (heartbeat-loss repeats, 
 |---|---|---|---|
 | 0x100 CMD | laptop → rover | 50 Hz | int8 speed, int8 steer (−100..100), uint8 flags (bit 0 ARM, bit 1 E-STOP, bit 2 CLEAR) |
 | 0x200 STATUS | rover → laptop | 10 Hz | uint8 state, uint8 fault, uint16 distance_mm, uint16 crc_errors, uint16 seq_errors |
-| 0x210 LATENCY | rover → laptop | each SAFE_STOP | uint16 stop time after the deadline (ms), uint16 time since the last CMD (ms) |
+| 0x210 LATENCY | rover → laptop | each SAFE_STOP | uint16 time from the stop condition to neutral PWM (ms), uint16 time since the last CMD (ms) |
 | 0x300 / 0x301 | both | on request | fault log request / reply (up to 4 codes, newest first) |
 | 0x700 INJ_HANG | laptop → rover | tests only | none: the rover hangs so the watchdog has to act |
 | 0x701 SET_NEUTRAL | laptop → rover | calibration | uint8 side, uint16 pulse_us |
@@ -183,7 +185,6 @@ tests/             on-board pytest suite and results.md
 tools/             laptop side: remote, link library, protocol, step checks, flash script
 hardware/          schematic
 docs/              project website
-PLAN.md            build plan, wiring notes and decisions
 ```
 
 `board/`, `CMSIS/`, `drivers/`, `startup/` and `utilities/` are the MCUXpresso SDK files the project was created with.

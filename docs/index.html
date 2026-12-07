@@ -440,7 +440,6 @@
             <p class="subtitle">Donglin Liu; Siai Li</p>
           </header>
           <div class="content">
-            <div class="content">
              <p class="lead">A drive-by-wire rover that stops when it loses contact with its operator.</p>
              <p>
                We originally planned to connect two boards over CAN. In the final build,
@@ -482,23 +481,23 @@
             <p class="subtitle">System Overview</p>
           </header>
           <div class="content">
-            <p>A laptop sends a diagnostic command to the KL46Z. The board’s OpenSDA interface bridges USB to UART0 and carries the reply back to the terminal.</p>
-            <div class="spread" aria-label="Example serial exchange">
+            <p>The operator uses a laptop to drive. OpenSDA carries binary frames between USB and UART0. On the rover, the KL46Z combines the latest valid command with ultrasonic distance and link health to decide what PWM signals reach the two wheels.</p>
+            <div class="spread" aria-label="Command and telemetry flow">
               <div>
-                <p class="kicker">Laptop terminal</p>
-                <h3>Send <code>PING</code></h3>
-                <p>The operator enters a command in the serial terminal.</p>
+                <p class="kicker">Laptop dashboard</p>
+                <h3><code>CMD</code> · 50 Hz</h3>
+                <p>The remote sends speed, steering, and control flags every 20 ms. Valid commands also refresh the heartbeat.</p>
               </div>
               <div>
                 <p class="kicker">KL46Z firmware</p>
-                <h3>Expect <code>OK PONG</code></h3>
-                <p>The firmware answers through the same serial connection.</p>
+                <h3><code>STATUS</code> · 10 Hz</h3>
+                <p>The board validates each command’s CRC and sends its state, fault, distance, and error counters back every 100 ms.</p>
               </div>
             </div>
             <p class="note">Serial settings  ·  115200 baud, 8 data bits, no parity, 1 stop bit</p>
               <figure>
-                <img src="system.png" alt="Diagram of the connections between the operator, controller, and rover hardware.">
-                <figcaption>RoverLink system architecture.</figcaption>
+                <img src="system.png" alt="Assembled rover with the controller, breadboard, battery, ultrasonic sensor, wheel servo, and balance support labeled.">
+                <figcaption>RoverLink hardware, as assembled.</figcaption>
               </figure>
           </div>
         </section>
@@ -508,8 +507,8 @@
           <p class="subtitle">System Description</p>
         </header>
             <figure>
-                <img src="block diagram.png" alt="block diagram">
-                <figcaption>System Block Diagram.</figcaption>
+                <img src="block diagram.png" alt="Safety state transitions for arming, obstacle turns, communication faults, and latched stops.">
+                <figcaption>Safety state transitions. Stop conditions take priority over wheel commands, including during an obstacle turn.</figcaption>
             </figure>
         <div class="content">
           <p>The laptop tells the rover how fast to move and where to steer. The KL46Z decides whether to apply that command, turn away from an obstacle, or return both wheel servos to neutral.</p>
@@ -562,9 +561,8 @@
             </figcaption>
           </figure>
         </div>
-      </section>
         </section>
-            <section id="testing">
+        <section id="testing">
           <header>
             <h2>Test the fault responses.</h2>
             <p class="subtitle">Testing</p>
@@ -572,8 +570,8 @@
           <div class="content">
             <p>We connected the FRDM-KL46Z to a laptop over USB serial. The Python test suite sent command frames, injected faults, and recorded status messages and servo pulse widths.</p>
             <div class="spread">
-              <div><p class="kicker">On-board results · December 5, 2026</p><h3>6 passed</h3><p>Both automated checks and manually tested obstacle-turn check passed.</p></div>
-              <div><p class="kicker">Heartbeat loss · 20 trials</p><h3>20–24 ms after the deadline</h3><p>Both servo outputs returned to neutral in every trial. This measures the control output; physical stopping distance is also measured.</p></div>
+              <div><p class="kicker">On-board results · December 5, 2026</p><h3>5 automated checks passed</h3><p>The saved run skipped the obstacle test. The video shows our separate manual demonstration at 1:21.</p></div>
+              <div><p class="kicker">Heartbeat loss · 20 trials</p><h3>20–24 ms after the deadline</h3><p>In 20 of 20 trials, the firmware estimated neutral PWM took effect 120–124 ms after the last valid command, including the 100 ms heartbeat timeout. It uses the timer count to account for the next PWM update.</p></div>
             </div>
             <div class="table-responsive" tabindex="0" role="region" aria-label="On-board test results">
               <table>
@@ -613,8 +611,8 @@
                   <tr>
                     <th scope="row">6. Obstacle response (F04)</th>
                     <td>While commanding forward motion, present an obstacle within 10 cm. Expect F04, entry into OBSTACLE_TURN, and a return to DRIVING after the timed turn.</td>
-                    <td>Upon detecting an obstacle within 10 cm, the rover triggers F04 and enters OBSTACLE_TURN. It rotates in place for 3 seconds, aiming for a 180° turn, before returning to DRIVING and resuming the latest drive command.</td>
-                    <td>Behavior</td>
+                    <td>The <a href="https://www.youtube.com/watch?v=s10Qe0E6vfw&amp;t=81s">demonstration at 1:21</a> shows the obstacle response. The controller commands a three-second turn. Its actual angle depends on the floor and wheel speed.</td>
+                    <td>Manual demonstration</td>
                   </tr>
                 </tbody>
               </table>
@@ -631,7 +629,7 @@
                 <iframe
                  src="https://www.youtube.com/embed/s10Qe0E6vfw"
                  title="RoverLink Demonstration"
-                 <allowfullscreen>
+                 allowfullscreen>
                </iframe>
               </div>
           </div>
@@ -654,7 +652,7 @@
             </div>
             <div class="joint">
               <h3>Joint work</h3>
-              <p>We wrote the initial rover firmware together before dividing responsibility for hardware assembly, testing, and project documentation.</p>
+              <p>We wrote the initial rover firmware together before dividing responsibility for hardware assembly, testing, and project documentation. During integration, we traced the failed re-arm to the remote. After restoring the heartbeat, it now waits for DISARMED and sends ARM off and then on when the operator presses A.</p>
             </div>
           </div>
         </section>
@@ -665,11 +663,12 @@
           </header>
           <div class="content">
             <ul>
-              <li>Cornell ECE 3140 / CS 3420 course-provided scheduling support files.</li>
-              <li>KL46 clock configuration, pin multiplexing, and UART0 registers. <a href="https://www.nxp.com/products/KL4x">NXP KL46 Sub-Family Reference Manual</a></li>
+              <li>Cornell ECE 3140 / CS 3420 supplied the files in <code>source/common/sched/</code>. The final rover runs its own SysTick-timed main loop.</li>
+              <li>KL46 clock configuration, pin multiplexing, and UART0 registers. <a href="https://www.nxp.com/products/KL4x">NXP Kinetis KL4x product documentation</a></li>
               <li>OpenSDA serial connections. <a href="https://www.nxp.com/downloads/en/schematics/FRDM-KL46Z_SCH.pdf">NXP FRDM-KL46Z Board Schematic</a></li>
               <li>SysTick documentation. <a href="https://documentation-service.arm.com/static/5f04abc8dbdee951c1cdc9f7#page=100">Arm Cortex-M0+ Devices Generic User Guide</a></li>
               <li>Vendor support files and Cortex-M0+ register definitions. <a href="https://github.com/nxp-mcuxpresso/legacy-mcux-sdk">NXP MCUXpresso SDK</a> and <a href="https://github.com/ARM-software/CMSIS_5">Arm CMSIS</a></li>
+              <li>Laptop serial transport, dashboard, and board tests use <a href="https://pyserial.readthedocs.io/">pySerial</a>, <a href="https://www.pygame.org/docs/">pygame</a>, and <a href="https://docs.pytest.org/">pytest</a>.</li>
             </ul>
           </div>
         </section>
@@ -679,7 +678,7 @@
             <p class="subtitle">AI Usage</p>
           </header>
           <div class="content">
-            <p>We used ChatGPT to help structure and draft this website template.</p>
+            <p>We used ChatGPT to help structure and draft the website template. During final review, ChatGPT compared our write-up with the firmware, video, and saved test results, corrected the documentation and dashboard timing label, and added a check that the rover is armed before the CRC-burst test. It ran the build and host-side checks. The physical demonstrations and recorded board results are from our team.</p>
           </div>
         </section>
       </article>

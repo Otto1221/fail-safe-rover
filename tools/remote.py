@@ -365,7 +365,7 @@ class Remote:
         while self.n_latency_seen < len(self.link.latencies):
             _, lat = self.link.latencies[self.n_latency_seen]
             self.n_latency_seen += 1
-            print("SAFE_STOP #%d: stop_latency %d ms (deadline -> neutral pulse), %s ms since last CMD"
+            print("SAFE_STOP #%d: stop_latency %d ms (stop condition -> neutral pulse), %s ms since last CMD"
                   % (self.n_latency_seen, lat["stop_latency_ms"], lat["since_cmd_ms"]))
 
     def status_rate(self) -> float:
@@ -640,7 +640,7 @@ class Remote:
             text(screen, t.f["body"], "Press H while driving to test", (x, y + 8.8 * u), MUTED, max_w=w)
             return
         self.value(screen, t, x, y, "%d" % lat["stop_latency_ms"], "ms", TEXT)
-        text(screen, t.f["body"], "after the 100 ms heartbeat deadline", (x, y + 8.2 * u), MUTED, max_w=w)
+        text(screen, t.f["body"], "after the stop condition", (x, y + 8.2 * u), MUTED, max_w=w)
         text(screen, t.f["small"], "%s ms after the last command  ·  %d stop%s"
              % (lat["since_cmd_ms"], len(self.link.latencies), "" if len(self.link.latencies) == 1 else "s"),
              (x, r.bottom - 1.5 * u), FAINT, "bottomleft", max_w=w)

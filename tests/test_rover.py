@@ -1,4 +1,4 @@
-"""On-board tests (PLAN.md "tests/test_rover.py"): the laptop injects the fault,
+"""On-board tests: the laptop injects the fault,
 the rover has to detect it and react. See conftest.py for how to run them.
 
 Tests 1-5 use only speed 0 or -1 (3 us from the stop pulse, and backwards so the
@@ -37,7 +37,7 @@ def test_1_link(rover, record):
 
 
 def test_2_heartbeat_loss(rover, record, request):
-    """2. Heartbeat loss (laptop stops sending CMD while driving): SAFE_STOP, F01, stop < 100 ms"""
+    """2. Heartbeat loss (laptop stops sending CMD while driving): SAFE_STOP, F01, neutral PWM < 100 ms after the deadline"""
     runs = request.config.getoption("--loss-runs")
     lat, since, problems = [], [], []
     for run in range(runs):
@@ -90,7 +90,7 @@ def test_3_bad_crc(rover, record):
     acted = states - {"DISARMED"}
 
     time.sleep(1.2)
-    arm(rover, speed=0)
+    assert arm(rover, speed=0), "rover must be DRIVING before the CRC burst"
     crc1 = rover.status["crc_errors"]
     for _ in range(10):                               # burst: 10 in 0.1 s
         rover.send_corrupt_cmd()
