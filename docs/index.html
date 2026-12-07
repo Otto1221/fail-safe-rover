@@ -325,7 +325,7 @@
         margin: 20px 0 0;
       }
 
-      figure img {
+      figure img, figure svg {
         display: block;
         max-width: 100%;
         height: auto;
@@ -507,7 +507,37 @@
           <p class="subtitle">System Description</p>
         </header>
             <figure>
-                <img src="block diagram.png?v=66dc82a" alt="block diagram">
+                <svg viewBox="0 0 1412 786" width="1412" height="786" role="img" aria-labelledby="safety-diagram-title safety-diagram-description">
+                  <title id="safety-diagram-title">Rover safety state diagram</title>
+                  <desc id="safety-diagram-description">Normal boot leads to DISARMED. A watchdog reset or valid emergency stop latches a fault. To clear that fault, send CLEAR with E-stop off. To drive, cycle ARM off and on with speed and steering near zero. A forward command with a valid obstacle reading below 10 cm starts a timed three-second spin. The rover resumes driving if still armed. Turning ARM off disarms it during driving or a turn. In DISARMED, DRIVING or OBSTACLE_TURN, a 100 ms heartbeat timeout or more than five CRC errors in about one second triggers SAFE_STOP. After 500 ms of healthy communication, it returns to DISARMED.</desc>
+                  <image href="block diagram.png?v=66dc82a" width="1412" height="786" />
+                  <!-- Update the firmware labels on the original flowchart. -->
+                  <g fill="#fff">
+                    <rect x="349" y="223" width="280" height="58" />
+                    <rect x="450" y="280" width="365" height="49" />
+                    <rect x="838" y="241" width="345" height="53" />
+                    <rect x="895" y="301" width="470" height="28" />
+                    <rect x="458" y="459" width="268" height="56" />
+                    <rect x="976" y="459" width="254" height="32" />
+                    <rect x="812" y="666" width="586" height="84" />
+                    <rect x="1120" y="405" width="250" height="35" fill="#f3e8ff" />
+                  </g>
+                  <g font-family="system-ui, sans-serif" font-size="20">
+                    <text x="355" y="247" fill="#2563eb" font-weight="600">C: CLEAR with E-stop off</text>
+                    <text x="455" y="299" fill="#16a34a" font-weight="600">A: ARM off → on</text>
+                    <text x="455" y="322" fill="#16a34a" font-weight="600">Speed and steering near zero</text>
+                    <text x="842" y="262" fill="#dc2626" font-weight="600">Space: valid E-stop · F09</text>
+                    <text x="842" y="286" fill="#dc2626">From any unlatched state</text>
+                    <text x="900" y="322" fill="#9333ea" font-weight="600">Driving forward, valid distance &lt; 10 cm · F04</text>
+                    <text x="1244" y="424" fill="#0f172a" text-anchor="middle">Timed 3 s spin</text>
+                    <text x="463" y="480" fill="#64748b">A again: ARM off</text>
+                    <text x="463" y="504" fill="#64748b">Also disarms during a turn</text>
+                    <text x="983" y="480" fill="#64748b">After 3 s, still armed</text>
+                    <text x="819" y="690" fill="#ea580c" font-weight="600">Heartbeat times out at 100 ms · F01</text>
+                    <text x="819" y="714" fill="#ea580c" font-weight="600">More than 5 CRC errors in about 1 s · F02</text>
+                    <text x="819" y="738" fill="#ea580c">From DISARMED, DRIVING or OBSTACLE_TURN</text>
+                  </g>
+                </svg>
                 <figcaption>System Block Diagram.</figcaption>
             </figure>
         <div class="content">
@@ -610,7 +640,7 @@
                   </tr>
                   <tr>
                     <th scope="row">6. Obstacle response (F04)</th>
-                    <td>While commanding forward motion, present an obstacle within 10 cm. Expect F04, entry into OBSTACLE_TURN, and a return to DRIVING after the timed turn.</td>
+                    <td>While commanding forward motion, present an obstacle closer than 10 cm. Expect F04, entry into OBSTACLE_TURN, and a return to DRIVING after the timed turn if still armed.</td>
                     <td>The <a href="https://www.youtube.com/watch?v=s10Qe0E6vfw&amp;t=81s">demonstration at 1:21</a> shows the obstacle response. The controller commands a three-second turn. Its actual angle depends on the floor and wheel speed.</td>
                     <td>Manual demonstration</td>
                   </tr>
